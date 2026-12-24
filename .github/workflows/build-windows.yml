@@ -1,0 +1,38 @@
+name: Build NhipXe.exe
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install "pyinstaller>=6.11,<7"
+      - name: Build
+        run: >
+          pyinstaller --onefile --noconsole --name NhipXe
+          --add-data "bang_dieu_khien.html;." --add-data "dashboard.html;."
+          --hidden-import bang_dieu_khien --hidden-import trung_tam --hidden-import o_to
+          --hidden-import nguoi_nhan --hidden-import thu_nghiem nhip_xe.py
+      - name: Kiểm tra tệp .exe chạy được
+        run: python .github/kiem_tra_exe.py dist/NhipXe.exe
+        env:
+          PYTHONUTF8: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NhipXe
+          path: dist/NhipXe.exe
+      - name: Tạo Release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: gh release create ${{ github.ref_name }} dist/NhipXe.exe --title "Nhịp Xe ${{ github.ref_name }}" --notes "Tải NhipXe.exe, đặt vào một thư mục riêng rồi nhấp đúp. Chạy trên Windows x64, không cần cài Python."
+        env:
+          GH_TOKEN: ${{ github.token }}
