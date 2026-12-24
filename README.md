@@ -69,6 +69,6 @@ Kết quả ghi vào `ket_qua_thu_nghiem.md`.
 | `dashboard.html` | Màn hình theo dõi thời gian thực |
 | `thu_nghiem.py` | Các kịch bản thử nghiệm |
 | `BAO_CAO.md` | Báo cáo |
-| `Slide_Bai_thuc_hanh_03.pptx` | Slide trình bày, 7 trang |
+| `Slide_Nhip_Xe.pptx` | Slide trình bày, 7 trang, có hiệu ứng |
 
 Tin bền vững, đăng ký bền vững và phiếu bảo dưỡng lưu trong `du_lieu.db`. Xóa tệp này khi trung tâm đã tắt để bắt đầu lại từ đầu.
