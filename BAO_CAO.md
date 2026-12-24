@@ -4,7 +4,7 @@
 
 **Đề tài:** Mô phỏng trao đổi thông tin giữa ô tô (Client) và trung tâm giám sát (Server)
 
-**Họ tên / MSSV / Lớp:** ........................................
+**Họ tên / MSSV / Lớp:** Nguyễn Văn Vịnh / 24100071 / CSE703098-2-2-26(N01)
 
 ## 1. Kiến trúc
 
