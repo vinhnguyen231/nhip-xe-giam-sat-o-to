@@ -23,6 +23,8 @@
 }
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #3d575c transparent;
 }
 [hidden] {
   display: none !important;
@@ -464,7 +466,6 @@ button {
   height: calc(100vh - 90px);
   grid-template-rows: max-content max-content minmax(140px, 1fr);
   overflow: auto;
-  scrollbar-width: thin;
 }
 .cot-phai.gon {
   visibility: hidden;
@@ -875,7 +876,7 @@ body.dang-keo * {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 14px;
-  max-width: 540px;
+  max-width: 600px;
   scroll-margin: 82px 0 20px;
   background: var(--mat);
   border: 1px solid var(--vien);

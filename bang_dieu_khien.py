@@ -324,6 +324,8 @@ class BangDieuKhien:
         noi_dung = " ".join(str(yc["noi_dung"]).split())[:200]
         if not noi_dung:
             raise LoiThaoTac("Hãy nhập nội dung tin nhắn")
+        if yc["den"] not in self.doi_xe and yc["den"] not in DON_VI:
+            raise LoiThaoTac("Bên nhận này không còn trong danh sách")
         return self.tt["trung-tam"].goi(lenh="nhan_tin", den=yc["den"], noi_dung=noi_dung,
                                         quan_trong=bool(yc["quan_trong"]))
 

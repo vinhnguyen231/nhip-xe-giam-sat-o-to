@@ -101,7 +101,7 @@ class DonViDichVu:
             tin = self.hang.get()
             phieu = tin["phieu"]
             tt = self._tinh_trang(phieu["ma"])
-            if tt["trang_thai"] != "da_huy":
+            if tt["trang_thai"] not in ("da_huy", "xong"):  # "xong": bị tắt ngay trước khi kịp gửi ACK
                 self._lam_phieu(phieu, tt, doi)
             self.khach.xac_nhan(tin["id"])
             del self.huy[phieu["ma"]]

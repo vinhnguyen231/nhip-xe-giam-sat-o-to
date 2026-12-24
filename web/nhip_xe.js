@@ -1227,7 +1227,9 @@ function veBoPhan() {
       datChu(
         $("p", o.e),
         chay
-          ? `Đang nhận số liệu của ${[...the.values()].filter((x) => x.lienLac).length} xe`
+          ? S.doi_xe.length
+            ? `Đang nhận số liệu của ${[...the.values()].filter((x) => x.lienLac).length} xe`
+            : "Đang hoạt động, chưa có xe"
           : "Đã ngừng, không nhận được số liệu",
       );
       continue;
@@ -1665,8 +1667,9 @@ function manTat(x = innerWidth / 2, y = innerHeight / 2) {
   $("#thong-bao").replaceChildren();
   manHinhTat.hidden = false;
   $("ul", manHinhTat).replaceChildren(
+    // Lúc màn hình này hiện ra, vài xe có thể đã dừng rồi, nên xét cả trạng thái vừa vẽ trên thẻ.
     ...Object.entries(S.tien_trinh)
-      .filter(([, t]) => t.chay || t.loai === "server")
+      .filter(([ma, t]) => t.chay || t.loai === "server" || (the.has(ma) && the.get(ma).muc !== "tat"))
       .map(([t]) => tao("li", { "data-ten": t }, t === "thu-nghiem" ? "Tự kiểm tra" : ten(t))),
   );
   if (hieuUng)
