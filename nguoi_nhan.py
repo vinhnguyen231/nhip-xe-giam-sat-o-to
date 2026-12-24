@@ -1,4 +1,4 @@
-"""Bên nhận thông báo: cứu hộ, xưởng bảo dưỡng, quản lý đội xe...
+"""Bên nhận thông báo đơn giản: chỉ nhận và in tin, dùng để thử nghiệm và so sánh các cơ chế.
 
 Chạy:  py nguoi_nhan.py --ten cuu-ho --topic canhbao/#
        py nguoi_nhan.py --ten xuong --topic canhbao/apsuat --ben-vung
@@ -7,7 +7,7 @@ import argparse
 import json
 import time
 
-from chung import KhachBroker, ghi, thoat_cung_cha
+from chung import KhachBroker, ghi, nghe_lenh
 
 TEN_LOAI = {"tam_thoi": "TẠM THỜI", "ben_vung": "BỀN VỮNG", "pubsub": "CẢNH BÁO"}
 
@@ -22,7 +22,7 @@ def main():
     ts.add_argument("--theo-cha", action="store_true", help="thoát khi stdin đóng")
     ts = ts.parse_args()
     if ts.theo_cha:
-        thoat_cung_cha()
+        nghe_lenh()
 
     def khi_nhan(tin):
         cho = time.time() - tin["gui_luc"]

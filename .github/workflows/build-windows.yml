@@ -16,13 +16,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Chạy thử nghiệm tự động
+        run: python thu_nghiem.py
+        env:
+          PYTHONUTF8: "1"
       - run: pip install "pyinstaller>=6.11,<7"
       - name: Build
         run: >
           pyinstaller --onefile --noconsole --name NhipXe
-          --add-data "bang_dieu_khien.html;." --add-data "dashboard.html;."
+          --add-data "web;web"
           --hidden-import bang_dieu_khien --hidden-import trung_tam --hidden-import o_to
-          --hidden-import nguoi_nhan --hidden-import thu_nghiem nhip_xe.py
+          --hidden-import dich_vu --hidden-import nguoi_nhan --hidden-import thu_nghiem nhip_xe.py
       - name: Kiểm tra tệp .exe chạy được
         run: python .github/kiem_tra_exe.py dist/NhipXe.exe
         env:

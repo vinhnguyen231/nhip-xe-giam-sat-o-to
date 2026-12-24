@@ -6,7 +6,7 @@ Bản .exe chỉ có một tệp, nên bảng điều khiển gọi lại chính
 import importlib
 import sys
 
-VAI_TRO = ("trung_tam", "o_to", "nguoi_nhan", "thu_nghiem")
+VAI_TRO = ("trung_tam", "o_to", "dich_vu", "nguoi_nhan", "thu_nghiem")
 
 
 def main():

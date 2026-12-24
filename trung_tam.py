@@ -5,25 +5,26 @@ Chạy:  py trung_tam.py      rồi mở http://127.0.0.1:5000
 import argparse
 import itertools
 import json
+import os
 import socket
 import socketserver
 import sqlite3
 import threading
 import time
-from collections import deque
+from collections import Counter, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xmlrpc.client import Fault
 from xmlrpc.server import SimpleXMLRPCServer
 
 import chung
-from chung import KetNoi, KhachBroker, ghi, topic_khop
+from chung import DON_VI, VIEC, KetNoi, KhachBroker, ghi, nghe_lenh, topic_khop
 
-DUNG_TICH_BINH = 50.0  # lít
+DANG_MO = ("cho_nhan", "cho_luot", "dang_lam")  # các trạng thái của phiếu chưa xong
 
 
 # ---------------------------------------------------------------- Lưu trữ
 class CoSoDuLieu:
-    """SQLite: tin bền vững, đăng ký bền vững và phiếu bảo dưỡng."""
+    """SQLite: tin bền vững, đăng ký bền vững và phiếu dịch vụ."""
 
     def __init__(self, duong_dan):
         self._khoa = threading.Lock()
@@ -35,9 +36,15 @@ class CoSoDuLieu:
                 da_giao INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS dang_ky (
                 ten TEXT, topic TEXT, PRIMARY KEY (ten, topic));
-            CREATE TABLE IF NOT EXISTS phieu (
+            CREATE TABLE IF NOT EXISTS phieu_dich_vu (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                ma_xe TEXT, mo_ta TEXT, luc TEXT);
+                ma_xe TEXT NOT NULL, ten_xe TEXT NOT NULL, don_vi TEXT NOT NULL,
+                viec TEXT NOT NULL, ghi_chu TEXT NOT NULL, trang_thai TEXT NOT NULL,
+                buoc INTEGER NOT NULL DEFAULT 0, cac_buoc TEXT NOT NULL DEFAULT '[]',
+                doi TEXT NOT NULL DEFAULT '',
+                tao_luc REAL NOT NULL, buoc_luc REAL, xong_luc REAL);
+            CREATE TABLE IF NOT EXISTS cau_hinh (khoa TEXT PRIMARY KEY, gia_tri TEXT);
+            DELETE FROM tin_cho WHERE da_giao = 1;
         """)
 
     def chay(self, sql, *tham_so):
@@ -45,9 +52,27 @@ class CoSoDuLieu:
             con_tro = self._db.execute(sql, tham_so)
             return con_tro.fetchall(), con_tro.lastrowid
 
+    def don_phien_cu(self, phien):
+        """Mở ứng dụng lần mới thì chưa có xe nào, nên phiếu và tin của các xe lần trước hết hiệu lực.
+
+        Tin nhắn đang chờ cứu hộ và xưởng vẫn được giữ. Trung tâm khởi động lại trong cùng
+        một lần mở ứng dụng thì không dọn gì.
+        """
+        if not phien or self.chay("SELECT gia_tri FROM cau_hinh WHERE khoa = 'phien'")[0] == [(phien,)]:
+            return
+        self.chay(f"UPDATE phieu_dich_vu SET trang_thai = 'da_huy', xong_luc = ? "
+                  f"WHERE trang_thai IN {DANG_MO}", time.time())
+        for ma_tin, den, noi_dung in self.chay("SELECT id, den, noi_dung FROM tin_cho")[0]:
+            tin = json.loads(noi_dung)
+            la_tin_nhan = tin["loai"] == "ben_vung" and not {"phieu", "huy_phieu"} & tin.keys()
+            if den not in DON_VI or not la_tin_nhan:
+                self.chay("DELETE FROM tin_cho WHERE id = ?", ma_tin)
+        self.chay(f"DELETE FROM dang_ky WHERE ten NOT IN {tuple(DON_VI)}")
+        self.chay("INSERT OR REPLACE INTO cau_hinh VALUES ('phien', ?)", phien)
+
 
 class NhatKySuKien:
-    """Các lần trao đổi gần nhất, để giao diện vẽ lại đường đi của từng tin."""
+    """Các lần trao đổi gần nhất, để giao diện vẽ lại đường đi và diễn giải từng tin."""
 
     def __init__(self):
         self.phien = str(time.time_ns())
@@ -81,6 +106,7 @@ class KhoXe:
             xe = self._xe[mau["ma_xe"]] = {
                 "phien": mau["phien"], "mau": deque(maxlen=5000), "moi_nhat": mau,
                 "luong_mo": 0, "udp_nhan": 0, "seq_dau": None, "seq_cuoi": 0,
+                "seq_gan_day": deque(maxlen=15),
                 "udp_tre": 0.0, "luong_nhan": 0, "luong_tre": 0.0}
         return xe
 
@@ -88,7 +114,7 @@ class KhoXe:
         tre = max(0.0, time.time() - mau["gui_luc"])
         with self._khoa:
             xe = self._lay(mau)
-            xe["mau"].append((mau["giay"], mau["quang_duong"], mau["nhien_lieu"]))
+            xe["mau"].append((mau["giay"], mau["quang_duong"], mau["da_dung"]))
             if mau["giay"] >= xe["moi_nhat"]["giay"]:
                 xe["moi_nhat"] = mau
             if nguon == "udp":
@@ -98,6 +124,7 @@ class KhoXe:
                 SU_KIEN.them("udp", tu=mau["ma_xe"])
                 xe["seq_dau"] = seq if xe["seq_dau"] is None else min(seq, xe["seq_dau"])
                 xe["seq_cuoi"] = max(seq, xe["seq_cuoi"])
+                xe["seq_gan_day"].append(seq)
                 xe["udp_nhan"] += 1
                 xe["udp_tre"] += tre
             else:
@@ -110,6 +137,14 @@ class KhoXe:
             xe = self._lay(mau) if thay_doi > 0 else self._xe.get(mau["ma_xe"])
             if xe and xe["phien"] == mau["phien"]:
                 xe["luong_mo"] += thay_doi
+
+    def xoa(self, ma_xe):
+        with self._khoa:
+            self._xe.pop(ma_xe, None)
+
+    def moi_nhat(self, ma_xe):
+        with self._khoa:
+            return self._xe[ma_xe]["moi_nhat"] if ma_xe in self._xe else {}
 
     def lich_su(self, ma_xe):
         with self._khoa:
@@ -125,10 +160,12 @@ class KhoXe:
             ket_qua = []
             for ma_xe, xe in sorted(self._xe.items()):
                 mong_doi = xe["seq_cuoi"] - xe["seq_dau"] + 1 if xe["udp_nhan"] else 0
+                gan_day = xe["seq_gan_day"] or [0]
                 ket_qua.append({
                     **xe["moi_nhat"], "ma_xe": ma_xe, "online": xe["luong_mo"] > 0,
                     "udp_nhan": xe["udp_nhan"],
                     "udp_mat": max(0, mong_doi - xe["udp_nhan"]),
+                    "song": round(len(gan_day) / (max(gan_day) - min(gan_day) + 1), 2),
                     "udp_tre_ms": round(1000 * xe["udp_tre"] / max(1, xe["udp_nhan"]), 3),
                     "luong_nhan": xe["luong_nhan"],
                     "luong_tre_ms": round(1000 * xe["luong_tre"] / max(1, xe["luong_nhan"]), 3)})
@@ -155,15 +192,108 @@ class XuLyTCP(socketserver.BaseRequestHandler):
                 ghi(f"Bỏ kết nối gửi dữ liệu sai định dạng: {loi!r}")
 
 
-class XuLyBaoDuong(XuLyTCP):
+class SoPhieu:
+    """Sổ phiếu dịch vụ: mở phiếu, chuyển việc cho đơn vị phụ trách, ghi tiến độ, hủy phiếu."""
+
+    COT = ("id", "ma_xe", "ten_xe", "don_vi", "viec", "ghi_chu", "trang_thai", "buoc",
+           "cac_buoc", "doi", "tao_luc", "buoc_luc", "xong_luc")
+
+    def __init__(self, db, kho, broker):
+        self.db, self.kho, self.broker = db, kho, broker
+        self._khoa = threading.Lock()  # kiểm tra rồi ghi phải liền một mạch
+
+    def tim(self, dieu_kien, *tham_so):
+        hang, _ = self.db.chay(f"SELECT {', '.join(self.COT)} FROM phieu_dich_vu {dieu_kien}", *tham_so)
+        kq = []
+        for h in hang:
+            p = dict(zip(self.COT, h))
+            p["ma"] = f"{DON_VI[p['don_vi']]['ma']}{p.pop('id'):04d}"
+            p["viec"], p["cac_buoc"] = json.loads(p["viec"]), json.loads(p["cac_buoc"])
+            p["ten_viec"] = ", ".join(VIEC[v]["ten"] for v in p["viec"])
+            kq.append(p)
+        return kq
+
+    def theo_ma(self, ma):
+        return next(iter(self.tim("WHERE id = ?", int(ma[2:]))), None)
+
+    def gan_day(self):
+        """60 phiếu gần nhất. Phiếu đóng đã lâu thì bỏ danh sách bước cho gọn."""
+        ds = self.tim("WHERE trang_thai != 'chi_ghi' ORDER BY id DESC LIMIT 60")
+        for p in ds:
+            if p["xong_luc"] and time.time() - p["xong_luc"] > 60:
+                p["cac_buoc"] = []
+        return ds
+
+    def xu_ly(self, yc):
+        """Trả về (câu trả lời cho xe, tin cần chuyển cho đơn vị sau khi đã trả lời)."""
+        tra_loi, tin = self._huy(yc["ma_phieu"]) if yc.get("loai") == "huy" else self._mo(yc)
+        if tin:
+            tin = {"tu": "trung-tam", "loai": "ben_vung", "gui_luc": time.time(), **tin}
+        return tra_loi, tin
+
+    @staticmethod
+    def _tu_choi(ly_do):
+        return {"trang_thai": "TU_CHOI", "ly_do": ly_do}, None
+
+    def _mo(self, yc):
+        ma_xe, don_vi, viec = yc["ma_xe"], yc["don_vi"], yc["viec"]
+        if don_vi not in DON_VI or not viec or any(don_vi not in VIEC.get(v, {}).get("don_vi", ()) for v in viec):
+            return self._tu_choi("Yêu cầu không hợp lệ")
+        chi_ghi = yc.get("chi_ghi", False)  # chỉ lưu và xác nhận, dùng khi đo độ trễ
+        xe = self.kho.moi_nhat(ma_xe)
+        ten_xe = xe.get("ten") or ma_xe
+        with self._khoa:
+            cu = self.tim(f"WHERE ma_xe = ? AND trang_thai IN {DANG_MO}", ma_xe)
+            if cu and not chi_ghi:
+                return self._tu_choi(f"Xe đang có phiếu {cu[0]['ma']} chưa xong")
+            _, so_phieu = self.db.chay(
+                "INSERT INTO phieu_dich_vu (ma_xe, ten_xe, don_vi, viec, ghi_chu, trang_thai, tao_luc) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)", ma_xe, ten_xe, don_vi, json.dumps(viec),
+                yc.get("ghi_chu", ""), "chi_ghi" if chi_ghi else "cho_nhan", time.time())
+        ma = f"{DON_VI[don_vi]['ma']}{so_phieu:04d}"
+        ten_viec = ", ".join(VIEC[v]["ten"] for v in viec)
+        SU_KIEN.them("tcp", tu=ma_xe, xe=ma_xe, ma=ma, mo_ta=(
+            f"{'Gọi cứu hộ' if don_vi == 'cuu-ho' else 'Xin vào xưởng'} ({ten_viec}), nhận phiếu {ma}"))
+        tin = None if chi_ghi else {
+            "den": don_vi, "noi_dung": f"Phiếu {ma}: {ten_viec} cho {ten_xe}",
+            "phieu": {"ma": ma, "ma_xe": ma_xe, "ten_xe": ten_xe, "viec": viec,
+                      "su_co": xe.get("su_co", []), "ghi_chu": yc.get("ghi_chu", "")}}
+        return {"trang_thai": "DA_NHAN", "ma_phieu": ma}, tin
+
+    def _huy(self, ma):
+        with self._khoa:
+            p = self.theo_ma(ma)
+            if p is None or p["trang_thai"] not in DANG_MO:
+                return self._tu_choi("Phiếu này đã xong hoặc đã hủy")
+            if p["trang_thai"] == "dang_lam" and p["cac_buoc"][p["buoc"]]["kieu"] != "di_chuyen":
+                return self._tu_choi("Đang xử lý xe, không hủy được nữa")
+            self.db.chay("UPDATE phieu_dich_vu SET trang_thai = 'da_huy', xong_luc = ? WHERE id = ?",
+                         time.time(), int(ma[2:]))
+        SU_KIEN.them("tcp", tu=p["ma_xe"], xe=p["ma_xe"], ma=ma, mo_ta=f"Hủy phiếu {ma}")
+        return ({"trang_thai": "DA_HUY", "ma_phieu": ma},
+                {"den": p["don_vi"], "noi_dung": f"Hủy phiếu {ma}", "huy_phieu": ma, "ma_xe": p["ma_xe"]})
+
+    def cap_nhat(self, td):
+        """Ghi tiến độ do đơn vị báo về. Tin có thể tới hai lần nên phải ghi được nhiều lần."""
+        with self._khoa:
+            self.db.chay(
+                f"UPDATE phieu_dich_vu SET trang_thai = ?, buoc = ?, cac_buoc = ?, doi = ?, buoc_luc = ?, "
+                f"xong_luc = ? WHERE id = ? AND trang_thai IN {DANG_MO}",
+                td["trang_thai"], td["buoc"], json.dumps(td["cac_buoc"], ensure_ascii=False), td["doi"],
+                td["luc"], td["luc"] if td["trang_thai"] == "xong" else None, int(td["ma_phieu"][2:]))
+
+
+class XuLyYeuCau(XuLyTCP):
+    """Xe gửi yêu cầu dịch vụ hoặc hủy yêu cầu, trung tâm xác nhận."""
+
     def phuc_vu(self):
         while (yc := self.kn.nhan()) is not None:
-            _, so = self.server.db.chay(
-                "INSERT INTO phieu (ma_xe, mo_ta, luc) VALUES (?, ?, ?)",
-                yc["ma_xe"], yc["mo_ta"], time.strftime("%H:%M:%S"))
-            SU_KIEN.them("tcp", tu=yc["ma_xe"], ma=f"BD{so:04d}")
-            # Chỉ xác nhận sau khi phiếu đã được lưu.
-            self.kn.gui({"trang_thai": "DA_NHAN", "ma_phieu": f"BD{so:04d}"})
+            tra_loi, tin = self.server.so_phieu.xu_ly(yc)
+            try:
+                self.kn.gui(tra_loi)  # chỉ xác nhận sau khi phiếu đã được lưu
+            finally:
+                if tin:
+                    self.server.so_phieu.broker.gui_ben_vung(tin)
 
 
 def chay_udp(kho):
@@ -183,32 +313,37 @@ class MayChuRPC(socketserver.ThreadingMixIn, SimpleXMLRPCServer):
     allow_reuse_address = chung.DUNG_LAI_DIA_CHI
 
     def _dispatch(self, method, params):
-        if params:
-            SU_KIEN.them("rpc", tu=str(params[0]), ham=method)
-        return super()._dispatch(method, params)
+        ket_qua = super()._dispatch(method, params)
+        if method != "tinh_trang_phieu":
+            mo_ta = (f"Tính chuyến đi {params[1]:g} km: khoảng {ket_qua:.0f} phút"
+                     if method == "thoi_gian_du_kien" else "")
+            SU_KIEN.them("rpc", tu=params[0], xe=params[0], ham=method, mo_ta=mo_ta)
+        return ket_qua
 
 
 class ThuTuc:
     """Các hàm client được gọi từ xa."""
 
-    def __init__(self, kho):
-        self._kho = kho
+    def __init__(self, kho, so_phieu):
+        self._kho, self._so_phieu = kho, so_phieu
 
     def toc_do_trung_binh(self, ma_xe):
-        """km/h = quãng đường / thời gian."""
+        """km/h = quãng đường / thời gian xe lăn bánh. Lúc đỗ, chờ cứu hộ hay nằm xưởng không tính."""
+        km = gio = 0.0
         mau = self._kho.lich_su(ma_xe)
-        return round((mau[-1][1] - mau[0][1]) / ((mau[-1][0] - mau[0][0]) / 3600), 2)
+        for truoc, sau in zip(mau, mau[1:]):
+            d_km, d_gio = sau[1] - truoc[1], (sau[0] - truoc[0]) / 3600
+            if d_gio > 0 and d_km / d_gio > 3:
+                km, gio = km + d_km, gio + d_gio
+        return round(km / gio, 2) if gio else 0.0
 
     def muc_tieu_thu(self, ma_xe):
-        """lít/100 km, tính từ phần nhiên liệu giảm dần giữa các mẫu."""
+        """lít/100 km = số lít động cơ đã đốt / quãng đường × 100. Rò rỉ và đổ thêm xăng không tính."""
         mau = self._kho.lich_su(ma_xe)
         km = mau[-1][1] - mau[0][1]
         if km <= 0:
             raise Fault(3, f"Xe {ma_xe} chưa di chuyển")
-        giam = [a[2] - b[2] for a, b in zip(mau, mau[1:])]
-        # Giảm quá 5% giữa hai mẫu là sự cố (rò rỉ, mô phỏng hết xăng), không phải tiêu thụ.
-        phan_tram = sum(g for g in giam if 0 < g <= 5)
-        return round(phan_tram / 100 * DUNG_TICH_BINH / km * 100, 2)
+        return round((mau[-1][2] - mau[0][2]) / km * 100, 2)
 
     def thoi_gian_du_kien(self, ma_xe, quang_duong_km):
         """Số phút dự kiến để đi hết quãng đường."""
@@ -219,8 +354,55 @@ class ThuTuc:
             raise Fault(3, f"Xe {ma_xe} chưa di chuyển")
         return round(quang_duong_km / toc_do * 60, 1)
 
+    def tinh_trang_phieu(self, ma_phieu):
+        """Cứu hộ hoặc xưởng vừa khởi động lại hỏi để làm tiếp từ bước đang dở."""
+        p = self._so_phieu.theo_ma(ma_phieu)
+        if p is None:
+            raise Fault(5, f"Không có phiếu {ma_phieu}")
+        return {k: p[k] for k in ("trang_thai", "buoc", "cac_buoc")}
+
 
 # ---------------------------------------------------------------- c. Hướng thông điệp
+def ten_goi(ten):
+    if ten == "trung-tam":
+        return "Trung tâm"
+    return DON_VI[ten]["ten"] if ten in DON_VI else "Tài xế"
+
+
+def dien_giai(tin, online=True):
+    """Một câu dễ hiểu về tin vừa gửi, cho nhật ký hoạt động."""
+    ben_nhan = ten_goi(tin.get("den"))
+    if tin["loai"] == "pubsub":
+        td = tin["noi_dung"]
+        if not tin["topic"].startswith("tiendo/"):
+            return f"Báo động: {td}"
+        ma, don_vi = td["ma_phieu"], ten_goi(td["don_vi"])
+        if td["trang_thai"] == "cho_luot":
+            return f"{don_vi} đã nhận phiếu {ma}"
+        if td["trang_thai"] == "xong":
+            return f"{don_vi} hoàn tất phiếu {ma}"
+        buoc = td["cac_buoc"][td["buoc"]]["ten"]
+        return f"{don_vi}, {td['doi']}: {buoc[0].lower()}{buoc[1:]}"
+    if "phieu" in tin or "huy_phieu" in tin:
+        viec = f"phiếu {tin['phieu']['ma']}" if "phieu" in tin else f"lệnh hủy phiếu {tin['huy_phieu']}"
+        return f"Chuyển {viec} cho {ben_nhan}" if online else f"{ben_nhan} đang nghỉ, {viec} nằm chờ"
+    cau = f"{ten_goi(tin['tu'])} nhắn {ben_nhan.lower()}: “{tin['noi_dung']}”"
+    if online:
+        return cau
+    vang = f"{ben_nhan} đang nghỉ" if tin["den"] in DON_VI else "Xe đang tắt máy"
+    return f"{cau}. {vang}, " + ("tin được giữ lại" if tin["loai"] == "ben_vung" else "tin bị bỏ")
+
+
+def xe_lien_quan(tin):
+    """Mã xe mà tin nói tới, để giao diện ghi đúng tên xe."""
+    if tin.get("topic", "").startswith("tiendo/"):
+        return tin["noi_dung"]["ma_xe"]
+    for ten in (tin.get("ma_xe"), tin.get("phieu", {}).get("ma_xe"), tin["tu"], tin.get("den")):
+        if ten and ten != "trung-tam" and ten not in DON_VI:
+            return ten
+    return None
+
+
 class Broker:
     """Chuyển tin tạm thời, lưu và gửi bù tin bền vững, Publish-Subscribe."""
 
@@ -258,7 +440,8 @@ class Broker:
         with self._khoa:
             phien = self._online.get(tin["den"])
         da_giao = bool(phien and self._gui(phien, tin))
-        SU_KIEN.them("tam_thoi", tu=tin["tu"], den=tin["den"], da_giao=da_giao)
+        SU_KIEN.them("tam_thoi", tu=tin["tu"], den=tin["den"], da_giao=da_giao,
+                     xe=xe_lien_quan(tin), mo_ta=dien_giai(tin, da_giao))
         return da_giao
 
     def gui_ben_vung(self, tin):
@@ -266,7 +449,8 @@ class Broker:
         if tin["loai"] == "ben_vung":
             with self._khoa:
                 online = tin["den"] in self._online
-            SU_KIEN.them("ben_vung", tu=tin["tu"], den=tin["den"], online=online)
+            SU_KIEN.them("ben_vung", tu=tin["tu"], den=tin["den"], online=online,
+                         xe=xe_lien_quan(tin), mo_ta=dien_giai(tin, online))
         self.db.chay("INSERT INTO tin_cho (den, noi_dung) VALUES (?, ?)",
                      tin["den"], json.dumps(tin, ensure_ascii=False))
         self.giao_tin_cho(tin["den"])
@@ -297,7 +481,7 @@ class Broker:
         with self._khoa:
             tam_thoi = [p for p in self._online.values() if p.ten not in ben_vung
                         and any(topic_khop(m, tin["topic"]) for m in list(p.topic))]
-        SU_KIEN.them("pubsub", tu=tin["tu"], topic=tin["topic"], noi_dung=tin["noi_dung"])
+        SU_KIEN.them("pubsub", tu=tin["tu"], topic=tin["topic"], xe=xe_lien_quan(tin), mo_ta=dien_giai(tin))
         for ten in ben_vung:
             self.gui_ben_vung({**tin, "den": ten})
         da_giao = [p.ten for p in tam_thoi if self._gui(p, tin)]
@@ -306,8 +490,16 @@ class Broker:
         return len(ben_vung) + len(da_giao)
 
     def so_tin_cho(self):
-        return dict(self.db.chay(
-            "SELECT den, COUNT(*) FROM tin_cho WHERE da_giao = 0 GROUP BY den")[0])
+        """Số tin chưa tới bên nhận. Tin đã giao mà chưa xác nhận là đang được xử lý, không tính."""
+        with self._khoa:
+            da_gui = {ten: p.id_da_gui for ten, p in self._online.items()}
+        hang, _ = self.db.chay("SELECT den, id FROM tin_cho WHERE da_giao = 0")
+        return dict(Counter(den for den, ma_tin in hang if ma_tin > da_gui.get(den, 0)))
+
+    def xoa(self, ten):
+        """Xe rời khỏi đội: bỏ đăng ký và các tin còn chờ."""
+        self.db.chay("DELETE FROM dang_ky WHERE ten = ?", ten)
+        self.db.chay("DELETE FROM tin_cho WHERE den = ?", ten)
 
 
 class PhienBroker(XuLyTCP):
@@ -381,7 +573,7 @@ class XuLyWeb(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             if self.path == "/":
-                self._tra("text/html", (chung.THU_MUC_TAI_NGUYEN / "dashboard.html").read_bytes())
+                self._tra("text/html", (chung.THU_MUC_TAI_NGUYEN / "web" / "dashboard.html").read_bytes())
             elif self.path == "/api/trang-thai":
                 self._tra("application/json", self._json())
             elif self.path == "/su-kien":
@@ -411,17 +603,17 @@ class XuLyWeb(BaseHTTPRequestHandler):
 def main():
     tham_so = argparse.ArgumentParser(description="Trung tâm giám sát ô tô")
     tham_so.add_argument("--db", default=chung.THU_MUC_DU_LIEU / "du_lieu.db", help="tệp SQLite")
-    tham_so.add_argument("--theo-cha", action="store_true", help="thoát khi stdin đóng")
+    tham_so.add_argument("--theo-cha", action="store_true", help="nhận lệnh qua stdin, thoát khi stdin đóng")
     tham_so = tham_so.parse_args()
-    if tham_so.theo_cha:
-        chung.thoat_cung_cha()
     db = CoSoDuLieu(tham_so.db)
+    db.don_phien_cu(os.environ.get("NHIPXE_PHIEN"))
     kho, broker, thong_bao = KhoXe(), Broker(db), deque(maxlen=30)
+    so_phieu = SoPhieu(db, kho, broker)
 
-    bao_duong = MayChuTCP((chung.HOST, chung.CONG_TCP), XuLyBaoDuong)
-    bao_duong.db = db
+    yeu_cau = MayChuTCP((chung.HOST, chung.CONG_TCP), XuLyYeuCau)
+    yeu_cau.so_phieu = so_phieu
     rpc = MayChuRPC((chung.HOST, chung.CONG_RPC), logRequests=False, allow_none=True)
-    rpc.register_instance(ThuTuc(kho))
+    rpc.register_instance(ThuTuc(kho, so_phieu))
     sv_broker = MayChuTCP((chung.HOST, chung.CONG_BROKER), PhienBroker)
     sv_broker.broker = broker
     luong = MayChuTCP((chung.HOST, chung.CONG_LUONG), XuLyLuong)
@@ -430,20 +622,38 @@ def main():
     web.trang_thai = lambda: {
         "xe": kho.anh_chup(), "thong_bao": list(thong_bao),
         "su_kien": SU_KIEN.anh_chup(), "online": broker.ds_online(), "tin_cho": broker.so_tin_cho(),
-        "phieu": [{"ma": f"BD{i:04d}", "ma_xe": x, "mo_ta": m, "luc": l} for i, x, m, l in
-                  db.chay("SELECT id, ma_xe, mo_ta, luc FROM phieu ORDER BY id DESC LIMIT 8")[0]]}
+        "phieu": so_phieu.gan_day()}
 
-    for may_chu in (bao_duong, rpc, sv_broker, luong, web):
+    for may_chu in (yeu_cau, rpc, sv_broker, luong, web):
         threading.Thread(target=may_chu.serve_forever, daemon=True).start()
     threading.Thread(target=chay_udp, args=(kho,), daemon=True).start()
 
     def khi_nhan(tin):
-        thong_bao.appendleft({"luc": time.strftime("%H:%M:%S"), "tu": tin["tu"],
-                              "loai": tin["loai"], "noi_dung": tin["noi_dung"]})
-        ghi(f"Nhận ({tin['loai']}) từ {tin['tu']}: {tin['noi_dung']}")
+        if tin.get("topic", "").startswith("tiendo/"):
+            so_phieu.cap_nhat(tin["noi_dung"])
+        else:
+            thong_bao.appendleft({"luc": time.strftime("%H:%M:%S"), "tu": tin["tu"],
+                                  "loai": tin["loai"], "noi_dung": tin["noi_dung"]})
+        ghi(f"Nhận ({tin['loai']}) từ {tin['tu']}: {dien_giai(tin)}")
 
-    # Trung tâm cũng là một thành phần đăng ký nhận cảnh báo.
-    KhachBroker("trung-tam", khi_nhan, ["canhbao/#"])
+    # Trung tâm cũng là một thành phần đăng ký. Đăng ký bền vững để không sót cảnh báo và tiến độ.
+    khach = KhachBroker("trung-tam", khi_nhan, ["canhbao/#", "tiendo/#"], dang_ky_ben_vung=True)
+
+    def lam_lenh(yc):
+        """Lệnh từ bảng điều khiển."""
+        if yc["lenh"] == "nhan_tin":
+            if yc["quan_trong"]:
+                khach.gui_ben_vung(yc["den"], yc["noi_dung"])
+                return {"da_giao": yc["den"] in broker.ds_online()}
+            return {"da_giao": khach.gui_tam_thoi(yc["den"], yc["noi_dung"])["da_giao"]}
+        if yc["lenh"] == "xoa_xe":
+            kho.xoa(yc["ma_xe"])
+            broker.xoa(yc["ma_xe"])
+            return {}
+        raise ValueError("Lệnh không hợp lệ")
+
+    if tham_so.theo_cha:
+        nghe_lenh(lam_lenh)
     ghi(f"Trung tâm đã chạy. Dashboard: http://{chung.HOST}:{chung.CONG_WEB}")
     ghi(f"TCP {chung.CONG_TCP} | UDP {chung.CONG_UDP} | RPC {chung.CONG_RPC} | "
         f"Broker {chung.CONG_BROKER} | Luồng {chung.CONG_LUONG}. Nhấn Ctrl+C để dừng.")

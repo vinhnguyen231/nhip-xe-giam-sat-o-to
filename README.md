@@ -2,6 +2,8 @@
 
 Mô phỏng trao đổi thông tin giữa ô tô (Client) và trung tâm giám sát (Server) qua mạng: TCP, UDP, RPC, tin tạm thời, tin bền vững, Publish-Subscribe và hướng dòng. Bài thực hành 03, lớp CSE703098-2-2-26(N01).
 
+![Giao diện Nhịp Xe: một xe đang được cứu hộ thay lốp, một xe đang vào xưởng](anh/giao_dien.png)
+
 ## Cách 1: tải bản .exe (Windows x64)
 
 1. Vào mục **Releases** của repo, tải `NhipXe.exe`.
@@ -19,20 +21,34 @@ Chương trình chỉ dùng thư viện chuẩn nên không cần `pip install`.
 
 ## Sử dụng
 
-Trung tâm, 2 bên nhận và 3 xe là các tiến trình riêng chạy ẩn. Sơ đồ ở đầu trang vẽ đường đi của từng tin.
+Lúc mới mở, đội xe còn trống. Bấm **Thêm xe**, chọn một mã có sẵn rồi đặt tên. Mỗi chiếc xe, trung tâm, cứu hộ và xưởng là một tiến trình riêng chạy ẩn. Trong ứng dụng, 1 giây thật bằng 1 phút mô phỏng.
 
-| Thao tác | Kết quả |
+| Muốn làm gì | Bấm vào đâu |
 |---|---|
-| Bảo dưỡng | Gửi yêu cầu qua TCP, nhận mã phiếu |
-| Tính RPC | Tính tốc độ trung bình, mức tiêu thụ, thời gian dự kiến trên trung tâm |
-| Quá nhiệt, Xì lốp, Hết xăng | Vượt ngưỡng thì xe phát cảnh báo tới các bên đăng ký |
-| Gửi tạm thời, Gửi bền vững | Gửi tin tới bên nhận đã chọn |
-| Tắt, Bật | Dừng hoặc chạy lại một tiến trình |
-| Chạy thử nghiệm tự động | Chạy 13 bước kiểm tra trong khoảng 1 phút |
+| Sửa tên, biển số, xóa xe | Nút ba chấm trên thẻ xe |
+| Tắt máy, nổ máy | Nút nguồn trên thẻ xe |
+| Gọi cứu hộ, đưa vào xưởng | Hai nút cùng tên trên thẻ xe. Tiến độ từng bước hiện ngay trên thẻ |
+| Nhắn tài xế, cứu hộ, xưởng | **Nhắn tin**. Chọn giữ tin lại hoặc bỏ qua khi bên nhận đang tắt |
+| Tính thời gian và lượng xăng cho một chuyến | **Tính chuyến đi** |
+| Tạo tình huống để thử | Hàng nút **Giả lập tình huống** trên thẻ xe |
+| Cho cứu hộ, xưởng nghỉ hoặc trực lại, ngừng trung tâm | Công tắc trong mục **Bộ phận** |
+| Đổi kích thước các bảng | Kéo thanh ngăn giữa các bảng. Nhấp đúp để về mặc định |
+| Tự kiểm tra, hướng dẫn, tắt hiệu ứng | **Công cụ** |
 
-Để thấy khác biệt giữa hai loại tin: tắt Cứu hộ, gửi một tin tạm thời và một tin bền vững, rồi bật lại.
+Bấm **Dừng tất cả** hoặc đóng trang (sau khoảng 10 giây) thì mọi tiến trình dừng. Đội xe được lưu lại, lần sau mở lên có nút dùng lại.
 
-Bấm **Dừng tất cả** hoặc đóng trang (sau khoảng 10 giây) thì mọi tiến trình dừng.
+## Gợi ý trình diễn
+
+| Bước | Cơ chế thấy được |
+|---|---|
+| Thêm 2 hoặc 3 xe, nhìn số liệu chạy trên sơ đồ | UDP, hướng dòng |
+| Bấm **Xì lốp**: xe báo động, chạy chậm rồi dừng | Publish-Subscribe |
+| Bấm **Gọi cứu hộ**, xem từng bước tới khi xe chạy lại | TCP, tin bền vững, Publish-Subscribe |
+| Cho **Cứu hộ** nghỉ, gọi cứu hộ cho xe khác và nhắn cứu hộ hai loại tin, rồi cho trực lại | Tin bền vững so với tin tạm thời |
+| Bấm **Tính chuyến đi** | RPC |
+| Bấm **Sóng yếu**, mở **Chi tiết kỹ thuật** xem số gói mất | UDP |
+| Ngừng **Trung tâm** vài giây rồi bật lại | Tự kết nối lại, tin bền vững còn nguyên |
+| **Công cụ > Tự kiểm tra hệ thống** | 17 bước kiểm tra trong khoảng 40 giây |
 
 ## Chạy từng phần bằng dòng lệnh
 
@@ -40,13 +56,13 @@ Bấm **Dừng tất cả** hoặc đóng trang (sau khoảng 10 giây) thì m�
 
 ```powershell
 py trung_tam.py
-py nguoi_nhan.py --ten cuu-ho --topic canhbao/#
-py nguoi_nhan.py --ten xuong --topic canhbao/apsuat --ben-vung
-py o_to.py --id XE01
+py dich_vu.py --ten cuu-ho
+py dich_vu.py --ten xuong
+py o_to.py --id XE01 --ten "Xe giao hàng"
 py o_to.py --id XE02 --mat-goi 0.2
 ```
 
-Mở dashboard tại http://127.0.0.1:5000.
+Mở trang theo dõi tại http://127.0.0.1:5000. `py nguoi_nhan.py --ten quan-ly --topic canhbao/# --ben-vung` tạo thêm một bên chỉ nhận cảnh báo.
 
 ## Thử nghiệm tự động
 
@@ -61,14 +77,18 @@ Kết quả ghi vào `ket_qua_thu_nghiem.md`.
 | Tệp | Vai trò |
 |---|---|
 | `nhip_xe.py` | Điểm khởi chạy của ứng dụng |
-| `bang_dieu_khien.py`, `bang_dieu_khien.html` | Bảng điều khiển trên web, quản lý các tiến trình |
-| `chung.py` | Cổng, giao thức JSON theo dòng, client của broker |
-| `trung_tam.py` | Server: TCP, UDP, RPC, broker, luồng, web |
-| `o_to.py` | Client ô tô, có menu |
-| `nguoi_nhan.py` | Bên nhận tin và cảnh báo |
-| `dashboard.html` | Màn hình theo dõi thời gian thực |
+| `bang_dieu_khien.py` | Quản lý các tiến trình và đội xe, phục vụ trang web điều khiển |
+| `chung.py` | Cổng, danh mục dịch vụ, giao thức JSON theo dòng, client của broker |
+| `trung_tam.py` | Server: TCP, UDP, RPC, broker, luồng, sổ phiếu dịch vụ, web |
+| `o_to.py` | Client ô tô, có menu dòng lệnh |
+| `dich_vu.py` | Cứu hộ và xưởng: nhận phiếu, làm từng bước, báo tiến độ |
+| `nguoi_nhan.py` | Bên chỉ nhận tin và cảnh báo, dùng khi thử nghiệm |
+| `web/nhip_xe.html`, `.css`, `.js` | Trang điều khiển |
+| `web/dashboard.html` | Trang chỉ xem, cập nhật thời gian thực |
 | `thu_nghiem.py` | Các kịch bản thử nghiệm |
 | `BAO_CAO.md` | Báo cáo |
 | `Slide_Nhip_Xe.pptx` | Slide trình bày, 7 trang, có hiệu ứng |
 
-Tin bền vững, đăng ký bền vững và phiếu bảo dưỡng lưu trong `du_lieu.db`. Xóa tệp này khi trung tâm đã tắt để bắt đầu lại từ đầu.
+Tin bền vững, đăng ký bền vững và phiếu dịch vụ lưu trong `du_lieu.db`, đội xe lưu trong `doi_xe.json`. Xóa hai tệp này khi ứng dụng đã tắt để bắt đầu lại từ đầu.
+
+Biểu tượng trên trang điều khiển dựa theo bộ [Lucide](https://lucide.dev) (giấy phép ISC).

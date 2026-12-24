@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nhịp Xe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f2226'/%3E%3Cpath d='M4 17h6l3-8 5 15 3-7h7' fill='none' stroke='%2343d3bd' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/nhip_xe.css">
+<script src="/nhip_xe.js" defer></script>
+</head>
+<body>
+
+<!-- Biểu tượng nét mảnh theo bộ Lucide (giấy phép ISC) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cong" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-dong" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-xong" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-nguon" viewBox="0 0 24 24"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+  <symbol id="i-sua" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4"/></symbol>
+  <symbol id="i-xoa" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-xuong" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="i-tin" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-cuu-ho" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="i-chuyen" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+  <symbol id="i-lop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="4"/><path d="M12 2.500V8M12 16v5.500M2.500 12H8M16 12h5.500"/></symbol>
+  <symbol id="i-nhiet" viewBox="0 0 24 24"><path d="M14 4v10.540a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></symbol>
+  <symbol id="i-xang" viewBox="0 0 24 24"><path d="M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.830a2 2 0 0 0-.59-1.420L18 5"/></symbol>
+  <symbol id="i-dau" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.900-3-5.500s-3.500-4-4-6.500c-.5 2.500-2 4.900-4 6.500C6 11.100 5 13 5 15a7 7 0 0 0 7 7z"/></symbol>
+  <symbol id="i-bao-duong" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/></symbol>
+  <symbol id="i-song" viewBox="0 0 24 24"><path d="M4 20v-2M9 20v-6M14 20V10M19 20V5"/></symbol>
+  <symbol id="i-canh-bao" viewBox="0 0 24 24"><path d="m21.730 18-8-14a2 2 0 0 0-3.480 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.730-3M12 9v4M12 17h.010"/></symbol>
+  <symbol id="i-cong-cu" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></symbol>
+  <symbol id="i-huong-dan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.090 9a3 3 0 0 1 5.830 1c0 2-3 3-3 3M12 17h.010"/></symbol>
+  <symbol id="i-nhip" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-mui" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-ghim" viewBox="0 0 24 24"><path d="M12 17v5M9 10.760a2 2 0 0 1-1.110 1.790l-1.780.9A2 2 0 0 0 5 15.240V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.110-1.790l-1.780-.9A2 2 0 0 1 15 10.760V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-them" viewBox="0 0 24 24"><path d="M12 12h.010M19 12h.010M5 12h.010" stroke-width="3.500"/></symbol>
+  <symbol id="i-dung" viewBox="0 0 24 24"><path d="M7.860 2h8.280L22 7.860v8.280L16.140 22H7.860L2 16.140V7.860zM9 9h6v6H9z"/></symbol>
+  <symbol id="i-lap-lai" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5"/></symbol>
+  <symbol id="i-hieu-ung" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.600 5.600l2.800 2.800M15.600 15.600l2.800 2.800M18.400 5.600l-2.800 2.800M8.400 15.600l-2.800 2.800"/></symbol>
+
+  <symbol id="i-bo-cuc" viewBox="0 0 24 24"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9h18M15 21V9"/></symbol>
+  <symbol id="i-mo-ngoai" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-mat" viewBox="0 0 24 24"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+
+  <!-- Hình vẽ trong cảnh đường -->
+  <symbol id="v-o-to" viewBox="0 0 92 32">
+    <path fill="currentColor" d="M4 25v-7c0-1.900 1.300-3.500 3.200-3.900L20 11.500 31 4.300C33 3 35.200 2.400 37.500 2.400H54c2.600 0 5 .9 6.900 2.600L69 12l14 2.600c3 .5 5.100 3 5.100 6V25c0 1.100-.9 2-2 2H6c-1.100 0-2-.9-2-2z"/>
+    <path fill="#0b1517" d="M26.500 11.800 34 6.700c1-.7 2.200-1 3.500-1H43v6.100zM46 5.700h8c1.700 0 3.300.6 4.600 1.700l5 4.400H46z"/>
+    <path fill="#fff" opacity=".16" d="M7 17h79c.8 1 1.200 2 1.200 3H5c0-1.200.8-2.300 2-3z"/>
+    <path fill="#0b1517" d="M12.500 27a9.500 9.500 0 0 1 19 0zM60.500 27a9.500 9.500 0 0 1 19 0z"/>
+  </symbol>
+  <symbol id="v-banh" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.500" fill="#050a0b"/><circle cx="8" cy="8" r="4.400" fill="#9db3b5"/><path d="M8 3.600v8.800M3.600 8h8.800" stroke="#33484c" stroke-width="1.600"/></symbol>
+  <symbol id="v-xe-keo" viewBox="0 0 108 40">
+    <path d="M9 21 42 7" stroke="#e8f1f0" stroke-width="3" stroke-linecap="round"/><path d="M42 7v14" stroke="#9db3b5" stroke-width="3"/>
+    <path d="M9 21v6" stroke="#9db3b5" stroke-width="1.500"/>
+    <path fill="#f5a742" d="M4 21h60v11H6c-1.100 0-2-.9-2-2z"/><path fill="#d98a25" d="M4 27h60v5H6c-1.100 0-2-.9-2-2z"/>
+    <path fill="#f5a742" d="M66 32V11c0-1.700 1.300-3 3-3h16c1.500 0 3 .7 3.900 2l7.300 10 5.800 1.500c1.800.4 3 2 3 3.900V30c0 1.100-.9 2-2 2z"/>
+    <path fill="#0b1517" d="M77 12h7c.9 0 1.800.4 2.300 1.200L91.500 20H77z"/>
+    <path fill="#0b1517" d="M12.500 32a9 9 0 0 1 18 0zM78.500 32a9 9 0 0 1 18 0z"/>
+  </symbol>
+  <symbol id="v-xuong" viewBox="0 0 136 62">
+    <path fill="#20353a" d="M4 16h128v46H4z"/><path fill="#2e4a50" d="M0 14 14 2h108l14 12v4H0z"/>
+    <path fill="#101d20" d="M12 24h112v38H12z"/><path fill="#ffe2a0" opacity=".14" d="M30 24h76l14 38H16z"/>
+    <path fill="#ffe2a0" d="M52 24h32v2.500H52z"/>
+    <text x="68" y="13" text-anchor="middle" font-size="8.500" font-weight="700" fill="#e8f1f0" letter-spacing=".5">XƯỞNG</text>
+  </symbol>
+  <symbol id="v-tram" viewBox="0 0 34 46">
+    <rect x="4" y="4" width="20" height="40" rx="3" fill="#e8f1f0"/><rect x="7.500" y="8" width="13" height="10" rx="1.500" fill="#0b1517"/>
+    <path d="M24 14h3l3 5v13a2.500 2.500 0 0 1-5 0V27" fill="none" stroke="#9db3b5" stroke-width="2.200"/><rect x="1" y="42" width="26" height="4" rx="1" fill="#9db3b5"/>
+    <path d="M10 13h8" stroke="#43d3bd" stroke-width="2.500"/>
+  </symbol>
+</svg>
+
+<header id="dau-trang">
+  <div class="hieu">
+    <svg viewBox="0 0 38 26" aria-hidden="true"><path class="mo" d="M1 15h8l4-11 7 19 4-11 2 3h11"/><path class="chay" pathLength="100" d="M1 15h8l4-11 7 19 4-11 2 3h11"/></svg>
+    <h1>Nhịp Xe</h1>
+  </div>
+  <div id="tom-tat" role="status"></div>
+  <div class="gio" title="Giờ mô phỏng. 1 giây ngoài đời bằng 1 phút trong ứng dụng."><b id="gio">06:00</b><span>1 giây = 1 phút</span></div>
+  <nav aria-label="Chức năng chung">
+    <button class="nut chinh" id="n-them"><svg class="bt"><use href="#i-cong"/></svg>Thêm xe</button>
+    <button class="nut" id="n-tin"><svg class="bt b-tin"><use href="#i-tin"/></svg>Nhắn tin</button>
+    <button class="nut" id="n-cong-cu" aria-haspopup="menu"><svg class="bt b-cong-cu"><use href="#i-cong-cu"/></svg>Công cụ</button>
+    <button class="nut nguy" id="n-dung"><svg class="bt b-nguon"><use href="#i-nguon"/></svg>Dừng tất cả</button>
+  </nav>
+</header>
+<p id="mat-ket-noi" role="alert" hidden>Mất kết nối với ứng dụng. Hãy mở lại Nhịp Xe.</p>
+
+<main id="khung">
+  <div class="cot-chinh">
+    <section id="so-do" class="bang" aria-labelledby="td-so-do">
+      <header class="dau-bang">
+        <h2 id="td-so-do">Trung tâm</h2>
+        <p id="dien-ra" aria-live="polite"></p>
+        <button class="nut-nho" id="n-ghim" aria-pressed="false" title="Giữ bảng này trên màn hình khi cuộn"><svg class="bt"><use href="#i-ghim"/></svg><span>Ghim</span></button>
+        <button class="nut-nho" id="n-gon" aria-expanded="true" aria-controls="ban-do"><svg class="bt"><use href="#i-mui"/></svg><span>Thu gọn</span></button>
+      </header>
+      <div id="ban-do">
+        <svg id="duong-day" aria-hidden="true"></svg>
+        <div id="ds-xe"></div>
+        <div id="tram-giua">
+          <div class="hang" data-hang="tcp"><i class="hinh h-tcp"></i><span>Yêu cầu dịch vụ</span><em>TCP</em></div>
+          <div class="hang" data-hang="udp"><i class="hinh h-udp"></i><span>Số liệu cảm biến</span><em>UDP</em></div>
+          <div class="hang" data-hang="rpc"><i class="hinh h-rpc"></i><span>Tính toán</span><em>RPC</em></div>
+          <div class="hang" data-hang="broker"><i class="hinh h-tam_thoi"></i><span>Tin nhắn, cảnh báo</span><em>Broker</em></div>
+          <div class="hang" data-hang="luong"><i class="hinh h-luong"></i><span>Theo dõi trực tiếp</span><em>Luồng</em></div>
+        </div>
+        <div id="ds-nhan"></div>
+        <div id="lop-tin" aria-hidden="true"></div>
+      </div>
+      <ul id="chu-giai" aria-label="Chú giải">
+        <li><i class="hinh h-tam_thoi"></i>Tin tạm thời</li><li><i class="hinh h-ben_vung"></i>Tin bền vững</li><li><i class="hinh h-pubsub"></i>Cảnh báo và tiến độ</li>
+      </ul>
+    </section>
+    <div class="keo ngang" id="keo-cao" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Độ cao bảng trung tâm" title="Kéo để đổi độ cao. Nhấp đúp để về mặc định."></div>
+
+    <section id="doi-xe" aria-label="Đội xe">
+      <div id="luoi-xe"></div>
+      <div id="chua-co-xe" hidden>
+        <div class="cho-trong" aria-hidden="true"><div class="mat-duong"><i class="vach"></i></div><svg class="bong-xe"><use href="#v-o-to"/></svg></div>
+        <h2>Chưa có xe nào</h2>
+        <p>Thêm xe đầu tiên để bắt đầu theo dõi. Mã xe đã có sẵn, bạn chỉ cần đặt tên.</p>
+        <div class="hang-nut">
+          <button class="nut chinh lon" id="n-them-dau"><svg class="bt"><use href="#i-cong"/></svg>Thêm xe</button>
+          <button class="nut lon" id="n-dung-lai" hidden><svg class="bt b-lap-lai"><use href="#i-lap-lai"/></svg><span></span></button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="keo doc" id="keo-rong" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Độ rộng cột bên phải" title="Kéo để đổi độ rộng. Nhấp đúp để về mặc định."></div>
+
+  <aside class="cot-phai" aria-label="Việc cần làm và nhật ký">
+    <section class="bang" id="can-xu-ly"><h2>Cần xử lý <span class="dem"></span></h2><ul></ul></section>
+    <section class="bang" id="bo-phan"><h2>Bộ phận</h2><div></div></section>
+    <section class="bang" id="hoat-dong"><h2>Hoạt động</h2><ol tabindex="0" aria-label="Nhật ký hoạt động"></ol></section>
+  </aside>
+</main>
+
+<div id="thong-bao" role="status"></div>
+<div id="menu" popover="auto" role="menu"></div>
+
+<!-- Thẻ của một chiếc xe -->
+<template id="mau-the">
+  <article class="the-xe">
+    <header>
+      <h3></h3>
+      <button class="nut-tron n-nguon"><svg class="bt"><use href="#i-nguon"/></svg></button>
+      <button class="nut-tron n-them-lenh" aria-haspopup="menu"><svg class="bt"><use href="#i-them"/></svg></button>
+      <p><span class="ma"></span><span class="bien-so"></span><span class="tinh-trang"></span></p>
+    </header>
+
+    <div class="canh" aria-hidden="true">
+      <div class="nui"></div>
+      <div class="mat-duong"><i class="vach"></i></div>
+      <svg class="di xuong"><use href="#v-xuong"/></svg>
+      <svg class="di tram"><use href="#v-tram"/></svg>
+      <div class="di xe-keo"><i class="den-xoay"></i><svg class="vo"><use href="#v-xe-keo"/></svg><svg class="banh b1"><use href="#v-banh"/></svg><svg class="banh b2"><use href="#v-banh"/></svg></div>
+      <div class="di o-to">
+        <i class="chum-den"></i>
+        <div class="khung-xe"><svg class="vo"><use href="#v-o-to"/></svg><i class="den truoc"></i><i class="den sau"></i>
+          <svg class="banh b1"><use href="#v-banh"/></svg><svg class="banh b2"><use href="#v-banh"/></svg>
+          <i class="khoi"></i><i class="khoi"></i><i class="khoi"></i></div>
+        <i class="cau-nang"></i>
+        <b class="dang-lam"><svg class="bt"><use/></svg></b>
+        <i class="tia"></i><i class="tia"></i><i class="tia"></i>
+      </div>
+    </div>
+
+    <div class="so-lieu">
+      <svg class="dong-ho" viewBox="0 0 140 98" role="img" aria-label="Tốc độ"></svg>
+      <div class="thanh-do">
+        <div class="do-nhiet"><span>Nhiệt độ máy</span><b></b><i><u></u></i></div>
+        <div class="do-xang"><span>Xăng</span><b></b><i><u></u></i></div>
+        <div class="do-lop"><span>Hơi lốp</span><b></b><i><u></u></i></div>
+      </div>
+    </div>
+    <dl class="phu-them">
+      <div><dt>Đã đi</dt><dd class="km"></dd></div>
+      <div><dt>Bảo dưỡng sau</dt><dd class="han"></dd></div>
+      <div><dt>Sóng</dt><dd class="song"><i></i><i></i><i></i><i></i><span></span></dd></div>
+    </dl>
+
+    <section class="cong-viec" hidden>
+      <header><svg class="bt"><use/></svg><h4></h4><strong></strong><p></p></header>
+      <div class="duong-tien-do"><i></i><svg class="xe-chay"><use href="#v-o-to"/></svg></div>
+      <ol></ol>
+      <button class="nut nho n-huy" data-mau="do"><svg class="bt"><use href="#i-dong"/></svg>Hủy yêu cầu</button>
+    </section>
+
+    <div class="lenh">
+      <button class="nut chinh to n-no-may" hidden><svg class="bt b-nguon"><use href="#i-nguon"/></svg>Nổ máy</button>
+      <button class="nut to n-cuu-ho" data-mau="cam"><svg class="bt b-cuu-ho"><use href="#i-cuu-ho"/></svg>Gọi cứu hộ</button>
+      <button class="nut to n-xuong" data-mau="lam"><svg class="bt b-xuong"><use href="#i-xuong"/></svg>Đưa vào xưởng</button>
+      <button class="nut to n-nhan"><svg class="bt b-tin"><use href="#i-tin"/></svg>Nhắn tài xế</button>
+      <button class="nut to n-chuyen" data-mau="vang"><svg class="bt b-chuyen"><use href="#i-chuyen"/></svg>Tính chuyến đi</button>
+    </div>
+
+    <div class="gia-lap" role="group" aria-label="Giả lập tình huống">
+      <span>Giả lập tình huống</span>
+      <button data-tinh-huong="xi_lop"><svg class="bt"><use href="#i-lop"/></svg>Xì lốp</button>
+      <button data-tinh-huong="qua_nhiet"><svg class="bt"><use href="#i-nhiet"/></svg>Máy nóng</button>
+      <button data-tinh-huong="het_xang"><svg class="bt"><use href="#i-xang"/></svg>Hết xăng</button>
+      <button data-tinh-huong="song_yeu"><svg class="bt"><use href="#i-song"/></svg>Sóng yếu</button>
+    </div>
+    <details class="ky-thuat"><summary>Chi tiết kỹ thuật</summary><p></p><pre tabindex="0"></pre></details>
+  </article>
+</template>
+
+<!-- Các hộp thoại -->
+<dialog class="hop" id="hop-xe" aria-labelledby="td-xe">
+  <form>
+    <header><h2 id="td-xe"></h2><button type="button" class="nut-tron" data-dong aria-label="Đóng"><svg class="bt"><use href="#i-dong"/></svg></button></header>
+    <div class="xem-truoc" aria-hidden="true"><div class="mat-duong"><i class="vach"></i></div>
+      <div class="o-to-mau"><svg class="vo"><use href="#v-o-to"/></svg><svg class="banh b1"><use href="#v-banh"/></svg><svg class="banh b2"><use href="#v-banh"/></svg></div>
+      <div class="bien"></div></div>
+    <fieldset class="chon-ma"><legend>Mã xe</legend><div></div></fieldset>
+    <label>Tên xe<input name="ten" maxlength="30" autocomplete="off"></label>
+    <div class="goi-y" role="group" aria-label="Tên gợi ý"></div>
+    <label>Biển số (không bắt buộc)<input name="bien_so" maxlength="12" placeholder="29A-123.45" autocomplete="off"></label>
+    <p class="loi" role="alert"></p>
+    <footer><button type="button" class="nut" data-dong>Bỏ qua</button><button class="nut chinh xac-nhan"></button></footer>
+  </form>
+</dialog>
+
+<dialog class="hop" id="hop-dich-vu" aria-labelledby="td-dich-vu">
+  <form>
+    <header><svg class="bt bieu-tuong"><use/></svg><h2 id="td-dich-vu"></h2><button type="button" class="nut-tron" data-dong aria-label="Đóng"><svg class="bt"><use href="#i-dong"/></svg></button></header>
+    <p class="don-vi"></p>
+    <fieldset class="chon-viec"><legend>Cần làm gì?</legend><div></div></fieldset>
+    <label>Ghi chú cho thợ<input name="ghi_chu" maxlength="200" placeholder="Ví dụ: xe đỗ gần cầu Vĩnh Tuy" autocomplete="off"></label>
+    <p class="uoc-tinh"></p>
+    <p class="loi" role="alert"></p>
+    <footer><button type="button" class="nut" data-dong>Bỏ qua</button><button class="nut chinh xac-nhan"></button></footer>
+  </form>
+</dialog>
+
+<dialog class="hop" id="hop-tin" aria-labelledby="td-tin">
+  <form>
+    <header><svg class="bt bieu-tuong"><use href="#i-tin"/></svg><h2 id="td-tin">Nhắn tin</h2><button type="button" class="nut-tron" data-dong aria-label="Đóng"><svg class="bt"><use href="#i-dong"/></svg></button></header>
+    <label>Gửi tới<select name="den"></select></label>
+    <p class="don-vi"></p>
+    <label>Nội dung<textarea name="noi_dung" rows="2" maxlength="200" required></textarea></label>
+    <div class="goi-y" role="group" aria-label="Câu có sẵn"></div>
+    <fieldset class="chon-cach"><legend>Nếu bên nhận đang tắt máy</legend>
+      <label><input type="radio" name="quan_trong" value="1" checked><b>Giữ lại, gửi khi họ mở máy</b><span>Tin bền vững, cho việc quan trọng</span></label>
+      <label><input type="radio" name="quan_trong" value=""><b>Bỏ qua, không gửi lại</b><span>Tin tạm thời, cho lời nhắn nhanh</span></label>
+    </fieldset>
+    <p class="loi" role="alert"></p>
+    <footer><button type="button" class="nut" data-dong>Bỏ qua</button><button class="nut chinh xac-nhan"><svg class="bt"><use href="#i-tin"/></svg>Gửi</button></footer>
+  </form>
+</dialog>
+
+<dialog class="hop" id="hop-chuyen" aria-labelledby="td-chuyen">
+  <form>
+    <header><svg class="bt bieu-tuong"><use href="#i-chuyen"/></svg><h2 id="td-chuyen"></h2><button type="button" class="nut-tron" data-dong aria-label="Đóng"><svg class="bt"><use href="#i-dong"/></svg></button></header>
+    <label>Quãng đường cần đi (km)<input name="km" type="number" min="1" max="3000" step="any" value="50" required inputmode="decimal"></label>
+    <div class="goi-y" role="group" aria-label="Quãng đường có sẵn"></div>
+    <div class="ket-qua" aria-live="polite" hidden>
+      <p class="phut"><b></b><span></span></p>
+      <div class="hanh-trinh" aria-hidden="true"><i></i><svg><use href="#v-o-to"/></svg></div>
+      <dl><div><dt>Tốc độ trung bình</dt><dd class="v"></dd></div><div><dt>Mức tiêu thụ</dt><dd class="t"></dd></div><div><dt>Xăng cần</dt><dd class="can"></dd></div><div><dt>Xăng còn</dt><dd class="con"></dd></div></dl>
+      <p class="ket-luan"></p>
+    </div>
+    <p class="loi" role="alert"></p>
+    <footer><button type="button" class="nut" data-dong>Đóng</button><button class="nut chinh xac-nhan">Tính</button></footer>
+  </form>
+</dialog>
+
+<dialog class="hop" id="hop-xoa" aria-labelledby="td-xoa">
+  <form>
+    <header><svg class="bt bieu-tuong do"><use href="#i-xoa"/></svg><h2 id="td-xoa"></h2></header>
+    <p>Xe sẽ tắt máy và rời khỏi đội. Mã xe này có thể dùng lại cho xe khác.</p>
+    <p class="loi" role="alert"></p>
+    <footer><button type="button" class="nut" data-dong>Giữ lại</button><button class="nut chinh nguy xac-nhan">Xóa xe</button></footer>
+  </form>
+</dialog>
+
+<dialog class="hop" id="hop-dung" aria-labelledby="td-dung">
+  <form>
+    <svg class="nhip-tim" viewBox="0 0 360 70" aria-hidden="true"><path class="mo" d="M0 38h70l8-10 8 10h14l8-30 14 56 10-34 6 8h40l8-10 8 10h14l8-30 14 56 10-34 6 8h114"/><path class="chay" pathLength="100" d="M0 38h70l8-10 8 10h14l8-30 14 56 10-34 6 8h40l8-10 8 10h14l8-30 14 56 10-34 6 8h114"/></svg>
+    <h2 id="td-dung">Dừng tất cả?</h2>
+    <ul class="se-dung"></ul>
+    <p>Đội xe được lưu lại để dùng cho lần mở sau.</p>
+    <footer><button type="button" class="nut" data-dong>Để chạy tiếp</button><button class="nut chinh nguy xac-nhan"><svg class="bt b-nguon"><use href="#i-nguon"/></svg>Dừng tất cả</button></footer>
+  </form>
+</dialog>
+
+<dialog class="hop rong" id="hop-kiem-tra" aria-labelledby="td-kiem-tra">
+  <form>
+    <header><svg class="bt bieu-tuong"><use href="#i-nhip"/></svg><h2 id="td-kiem-tra">Tự kiểm tra hệ thống</h2><button type="button" class="nut-tron" data-dong aria-label="Đóng"><svg class="bt"><use href="#i-dong"/></svg></button></header>
+    <p class="mo-ta">Chạy thử mọi cách liên lạc bằng một hệ thống riêng, không ảnh hưởng đội xe đang theo dõi. Mất khoảng 40 giây.</p>
+    <div class="chay-thu"><i></i></div>
+    <ol class="ket-qua-thu"></ol>
+    <footer><p class="tong"></p><button type="button" class="nut" data-dong>Đóng</button><button class="nut chinh xac-nhan">Bắt đầu</button></footer>
+  </form>
+</dialog>
+
+<dialog class="hop rong" id="hop-huong-dan" aria-labelledby="td-huong-dan">
+  <form>
+    <header><svg class="bt bieu-tuong"><use href="#i-huong-dan"/></svg><h2 id="td-huong-dan">Hướng dẫn nhanh</h2><button type="button" class="nut-tron" data-dong aria-label="Đóng"><svg class="bt"><use href="#i-dong"/></svg></button></header>
+    <ol class="cac-buoc">
+      <li><svg class="bt"><use href="#i-cong"/></svg><div><b>Thêm xe</b>Chọn một mã có sẵn rồi đặt tên. Xe nổ máy và gửi số liệu ngay.</div></li>
+      <li><svg class="bt"><use href="#i-canh-bao"/></svg><div><b>Xem mục Cần xử lý</b>Xe gặp sự cố sẽ hiện ở đây kèm nút xử lý phù hợp.</div></li>
+      <li><svg class="bt"><use href="#i-cuu-ho"/></svg><div><b>Gọi cứu hộ hoặc đưa vào xưởng</b>Tiến độ từng bước hiện ngay trên thẻ của xe.</div></li>
+      <li><svg class="bt"><use href="#i-tin"/></svg><div><b>Nhắn tài xế, cứu hộ, xưởng</b>Chọn giữ lại tin nếu bên nhận đang tắt máy.</div></li>
+      <li><svg class="bt"><use href="#i-nguon"/></svg><div><b>Bật tắt từng bộ phận</b>Cho cứu hộ nghỉ rồi gọi cứu hộ để xem phiếu nằm chờ và được xử lý khi họ trực lại.</div></li>
+      <li><svg class="bt"><use href="#i-bo-cuc"/></svg><div><b>Đổi kích thước các bảng</b>Kéo thanh ngăn giữa các bảng. Nhấp đúp vào thanh để về mặc định.</div></li>
+    </ol>
+    <footer><button type="button" class="nut chinh" data-dong>Đã hiểu</button></footer>
+  </form>
+</dialog>
+
+<div id="man-tat" hidden>
+  <svg class="nhip-tim" viewBox="0 0 360 70" aria-hidden="true"><path class="mo" d="M0 38h70l8-10 8 10h14l8-30 14 56 10-34 6 8h40l8-10 8 10h14l8-30 14 56 10-34 6 8h114"/><path class="chay" pathLength="100" d="M0 38h70l8-10 8 10h14l8-30 14 56 10-34 6 8h40l8-10 8 10h14l8-30 14 56 10-34 6 8h114"/><path class="phang" pathLength="100" d="M0 38h360"/></svg>
+  <h2 role="status">Đang dừng...</h2>
+  <ul></ul>
+  <p>Bạn có thể đóng trang này.</p>
+</div>
+</body>
+</html>

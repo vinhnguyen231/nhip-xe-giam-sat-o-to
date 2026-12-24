@@ -1,4 +1,4 @@
-"""Phần dùng chung: cấu hình cổng, giao thức JSON theo dòng, client của broker."""
+"""Phần dùng chung: cấu hình, danh mục dịch vụ, giao thức JSON theo dòng, client của broker."""
 import itertools
 import json
 import os
@@ -8,11 +8,14 @@ import sys
 import threading
 import time
 from pathlib import Path
+from xmlrpc.client import Fault
+
+PHIEN_BAN = "1.1.0"
 
 HOST = os.environ.get("TT_HOST", "127.0.0.1")
 CONG_GOC = int(os.environ.get("TT_CONG", "5000"))
 CONG_WEB = CONG_GOC          # Dashboard (HTTP + SSE)
-CONG_TCP = CONG_GOC + 1      # Yêu cầu bảo dưỡng
+CONG_TCP = CONG_GOC + 1      # Yêu cầu dịch vụ (cứu hộ, vào xưởng)
 CONG_UDP = CONG_GOC + 2      # Dữ liệu cảm biến
 CONG_RPC = CONG_GOC + 3      # Lời gọi thủ tục từ xa
 CONG_BROKER = CONG_GOC + 4   # Hướng thông điệp
@@ -26,17 +29,55 @@ DA_DONG_GOI = getattr(sys, "frozen", False)
 THU_MUC_TAI_NGUYEN = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 THU_MUC_DU_LIEU = Path(sys.executable).parent if DA_DONG_GOI else THU_MUC_TAI_NGUYEN
 
+HE_SO_THOI_GIAN = 60  # 1 giây thật = 60 giây mô phỏng (1 phút)
+# Hệ số tăng tốc riêng cho công việc của cứu hộ và xưởng, chỉ dùng khi thử nghiệm tự động.
+NHANH = float(os.environ.get("TT_NHANH", "1"))
+
 NGUONG_NHIET_DO = 110.0   # °C
 NGUONG_NHIEN_LIEU = 10.0  # %
 NGUONG_AP_SUAT = 1.8      # bar
+
+SU_CO = {"xi_lop": "Xì lốp", "qua_nhiet": "Máy quá nóng", "het_xang": "Hết xăng"}
+
+# "doi" là các đội làm việc song song. Hết đội rảnh thì phiếu phải chờ tới lượt.
+DON_VI = {
+    "cuu-ho": {"ten": "Cứu hộ", "ma": "CH", "doi": ["Đội 1", "Đội 2"]},
+    "xuong": {"ten": "Xưởng bảo dưỡng", "ma": "BD", "doi": ["Khoang 1", "Khoang 2"]},
+}
+# "phut" là thời gian mô phỏng, "su_co" là sự cố mà việc đó khắc phục được.
+VIEC = {
+    "thay_lop": {"ten": "Thay lốp", "phut": 8, "su_co": "xi_lop", "don_vi": ["cuu-ho", "xuong"]},
+    "lam_mat": {"ten": "Sửa hệ thống làm mát", "phut": 9, "su_co": "qua_nhiet",
+                "don_vi": ["cuu-ho", "xuong"]},
+    "tiep_xang": {"ten": "Tiếp nhiên liệu", "phut": 5, "su_co": "het_xang",
+                  "don_vi": ["cuu-ho", "xuong"]},
+    "bao_duong": {"ten": "Bảo dưỡng định kỳ", "phut": 10, "su_co": None, "don_vi": ["xuong"]},
+    "thay_dau": {"ten": "Thay dầu động cơ", "phut": 6, "su_co": None, "don_vi": ["xuong"]},
+}
 
 for _luong_ra in (sys.stdout, sys.stderr):
     if hasattr(_luong_ra, "reconfigure"):
         _luong_ra.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
 
+_khoa_in = threading.Lock()
+
+
+def in_dong(dong):
+    """Ghi trọn một dòng ra stdout, không để các luồng chen chữ vào nhau."""
+    if sys.stdout is not None:
+        with _khoa_in:
+            sys.stdout.write(dong + "\n")
+            sys.stdout.flush()
+
+
 def ghi(noi_dung):
-    print(f"[{time.strftime('%H:%M:%S')}] {noi_dung}")
+    in_dong(f"[{time.strftime('%H:%M:%S')}] {noi_dung}")
+
+
+def so(gia_tri, le=1):
+    """Viết số theo kiểu Việt Nam: 1.74 thành '1,74'."""
+    return f"{gia_tri:.{le}f}".replace(".", ",")
 
 
 def lenh_chay(vai_tro, *tham_so):
@@ -51,12 +92,30 @@ def lenh_chay(vai_tro, *tham_so):
     return [str(python), str(THU_MUC_TAI_NGUYEN / f"{vai_tro}.py"), *map(str, tham_so)]
 
 
-def thoat_cung_cha():
-    """Tự thoát khi tiến trình cha đóng stdin, để không còn tiến trình ẩn chạy ngầm."""
-    def cho():
-        sys.stdin.read()
+def nghe_lenh(xu_ly=None):
+    """Nhận lệnh từ bảng điều khiển qua stdin, trả kết quả qua stdout.
+
+    Mỗi lệnh là một dòng JSON. Mỗi kết quả là một dòng JSON có '@' ở đầu để phân biệt với
+    nhật ký. Khi bảng điều khiển đóng stdin thì tự thoát, để không còn tiến trình chạy ngầm.
+    """
+    def lam(yc):
+        try:
+            kq = {"ok": True, **(xu_ly(yc) or {})}
+        except Fault as loi:
+            kq = {"ok": False, "loi": loi.faultString}
+        except OSError:
+            kq = {"ok": False, "loi": "Không liên lạc được với trung tâm. Hãy thử lại sau."}
+        except (KeyError, TypeError, ValueError) as loi:
+            kq = {"ok": False, "loi": str(loi)}
+        # Chỉ dùng ký tự ASCII để không phụ thuộc bảng mã của Windows.
+        in_dong("@" + json.dumps({"yc": yc.get("yc"), **kq}))
+
+    def doc():
+        for dong in sys.stdin:
+            if xu_ly and dong.strip():
+                threading.Thread(target=lam, args=(json.loads(dong),), daemon=True).start()
         os._exit(0)
-    threading.Thread(target=cho, daemon=True).start()
+    threading.Thread(target=doc, daemon=True).start()
 
 
 class KetNoi:
@@ -103,8 +162,16 @@ def topic_khop(mau, topic):
     return mau == topic
 
 
+GIU_LAI = object()  # khi_nhan trả về giá trị này thì tin chưa được xác nhận
+
+
 class KhachBroker:
-    """Client của broker: tự kết nối lại, tự đăng ký lại topic, tự gửi ACK."""
+    """Client của broker: tự kết nối lại, tự đăng ký lại topic, tự gửi ACK.
+
+    Hàm khi_nhan chạy trong luồng đọc, nên không được gọi lại các hàm chờ trả lời của broker.
+    Muốn xử lý lâu thì trả về GIU_LAI rồi gọi xac_nhan khi làm xong. Nếu bên nhận dừng giữa
+    chừng, tin chưa xác nhận sẽ được giao lại.
+    """
 
     def __init__(self, ten, khi_nhan=None, dang_ky=(), dang_ky_ben_vung=False):
         self.ten = ten
@@ -117,6 +184,7 @@ class KhachBroker:
         self._dem = itertools.count(1)
         self._cho = {}          # mã yêu cầu -> Queue chờ kết quả
         self._da_nhan = set()   # id tin bền vững đã xử lý, để bỏ bản gửi lặp
+        self._dang_giu = set()  # id tin đã nhận nhưng chưa làm xong
         threading.Thread(target=self._vong_lap, daemon=True).start()
 
     def _vong_lap(self):
@@ -149,11 +217,26 @@ class KhachBroker:
                 hop.put(tin)
             return
         ma_tin = tin.get("id")
-        if ma_tin is None or ma_tin not in self._da_nhan:
+        if ma_tin is None:
             self.khi_nhan(tin)
-        if ma_tin is not None:
-            self._da_nhan.add(ma_tin)
-            kn.gui({"lenh": "ack", "id": ma_tin})
+            return
+        if ma_tin in self._dang_giu:
+            return
+        if ma_tin not in self._da_nhan and self.khi_nhan(tin) is GIU_LAI:
+            self._dang_giu.add(ma_tin)
+            return
+        self._da_nhan.add(ma_tin)
+        kn.gui({"lenh": "ack", "id": ma_tin})
+
+    def xac_nhan(self, ma_tin):
+        """Báo đã làm xong một tin từng giữ lại."""
+        self._da_nhan.add(ma_tin)
+        self._dang_giu.discard(ma_tin)
+        try:
+            if self._kn:
+                self._kn.gui({"lenh": "ack", "id": ma_tin})
+        except OSError:
+            pass  # Kết nối lại thì tin được giao lần nữa và được xác nhận ở _xu_ly
 
     def goi(self, lenh, **tham_so):
         """Gửi lệnh và chờ broker trả lời."""
