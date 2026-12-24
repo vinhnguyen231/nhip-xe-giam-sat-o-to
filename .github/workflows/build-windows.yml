@@ -31,8 +31,13 @@ jobs:
         with:
           name: NhipXe
           path: dist/NhipXe.exe
-      - name: Tạo Release
+      - name: Gắn tệp .exe vào Release
         if: startsWith(github.ref, 'refs/tags/')
-        run: gh release create ${{ github.ref_name }} dist/NhipXe.exe --title "Nhịp Xe ${{ github.ref_name }}" --notes "Tải NhipXe.exe, đặt vào một thư mục riêng rồi nhấp đúp. Chạy trên Windows x64, không cần cài Python."
+        shell: bash
+        run: |
+          # Release có thể đã được tạo sẵn trên trang GitHub, khi đó chỉ cần tải tệp lên.
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Nhịp Xe $TAG" --notes "Tải NhipXe.exe, đặt vào một thư mục riêng rồi nhấp đúp. Chạy trên Windows x64, không cần cài Python."
+          gh release upload "$TAG" dist/NhipXe.exe --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
