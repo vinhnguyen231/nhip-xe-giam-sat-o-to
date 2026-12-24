@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from xmlrpc.client import Fault
 
-PHIEN_BAN = "1.1.0"
+PHIEN_BAN = "1.1.1"
 
 HOST = os.environ.get("TT_HOST", "127.0.0.1")
 CONG_GOC = int(os.environ.get("TT_CONG", "5000"))
@@ -33,9 +33,33 @@ HE_SO_THOI_GIAN = 60  # 1 giây thật = 60 giây mô phỏng (1 phút)
 # Hệ số tăng tốc riêng cho công việc của cứu hộ và xưởng, chỉ dùng khi thử nghiệm tự động.
 NHANH = float(os.environ.get("TT_NHANH", "1"))
 
-NGUONG_NHIET_DO = 110.0   # °C
 NGUONG_NHIEN_LIEU = 10.0  # %
-NGUONG_AP_SUAT = 1.8      # bar
+
+# Thông số giả định theo loại xe. Tốc độ: km/h, bình: lít, tiêu thụ: lít/100 km ở 60 km/h,
+# can_gio: lượng tiêu thụ tăng thêm khi chạy lệch khỏi 60 km/h, tang_toc: 0 tới 1, càng lớn càng bốc,
+# nhiet: nhiệt độ máy lúc chạy chậm (°C), lop: áp suất chuẩn (bar), bao_duong: km giữa hai lần,
+# cong: hệ số thời gian sửa so với xe con. Hai mục nguong_ là mức phát cảnh báo.
+LOAI_XE = {
+    "con": {"ten": "Xe con", "nhien_lieu": "Xăng", "toc_do": [25, 95], "dong_ho": 160, "tang_toc": 0.15,
+            "binh": 50, "tieu_thu": 6, "can_gio": 0.0008, "nhiet": 75, "nguong_nhiet": 110,
+            "lop": 2.3, "nguong_lop": 1.8, "bao_duong": 5000, "cong": 1},
+    "suv": {"ten": "SUV 7 chỗ", "nhien_lieu": "Xăng", "toc_do": [25, 100], "dong_ho": 180, "tang_toc": 0.13,
+            "binh": 70, "tieu_thu": 8.5, "can_gio": 0.001, "nhiet": 76, "nguong_nhiet": 110,
+            "lop": 2.4, "nguong_lop": 1.9, "bao_duong": 7500, "cong": 1},
+    "ban_tai": {"ten": "Bán tải", "nhien_lieu": "Dầu", "toc_do": [25, 90], "dong_ho": 160, "tang_toc": 0.12,
+                "binh": 80, "tieu_thu": 8, "can_gio": 0.0012, "nhiet": 77, "nguong_nhiet": 110,
+                "lop": 2.6, "nguong_lop": 2.1, "bao_duong": 7500, "cong": 1.1},
+    "tai": {"ten": "Xe tải", "nhien_lieu": "Dầu", "toc_do": [20, 70], "dong_ho": 120, "tang_toc": 0.07,
+            "binh": 150, "tieu_thu": 16, "can_gio": 0.003, "nhiet": 78, "nguong_nhiet": 105,
+            "lop": 7.0, "nguong_lop": 5.6, "bao_duong": 10000, "cong": 1.5},
+    "khach": {"ten": "Xe khách", "nhien_lieu": "Dầu", "toc_do": [30, 80], "dong_ho": 140, "tang_toc": 0.08,
+              "binh": 300, "tieu_thu": 25, "can_gio": 0.003, "nhiet": 78, "nguong_nhiet": 105,
+              "lop": 8.0, "nguong_lop": 6.4, "bao_duong": 10000, "cong": 1.5},
+    "sieu": {"ten": "Siêu xe", "nhien_lieu": "Xăng", "toc_do": [70, 190], "but_toc": 310, "dong_ho": 360,
+             "tang_toc": 0.32, "binh": 80, "tieu_thu": 14, "can_gio": 0.0003, "nhiet": 82, "nguong_nhiet": 120,
+             "lop": 2.2, "nguong_lop": 1.8, "bao_duong": 3000, "cong": 1.4},
+}
+SAP_BAO_DUONG = 0.06  # còn dưới 6% chu kỳ thì nhắc đưa vào xưởng
 
 SU_CO = {"xi_lop": "Xì lốp", "qua_nhiet": "Máy quá nóng", "het_xang": "Hết xăng"}
 

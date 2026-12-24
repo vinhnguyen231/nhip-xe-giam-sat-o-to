@@ -18,7 +18,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import chung
-from chung import DON_VI, SU_CO, VIEC
+from chung import DON_VI, LOAI_XE, SU_CO, VIEC
 
 CONG = chung.CONG_GOC + 10
 DIA_CHI = f"http://{chung.HOST}:{CONG}"
@@ -106,7 +106,7 @@ class BangDieuKhien:
                    "thu-nghiem": TienTrinh("thu-nghiem", "thu", lambda: ("thu_nghiem",))}
         for ten in DON_VI:
             self.tt[ten] = TienTrinh(ten, "dich_vu", lambda ten=ten: ("dich_vu", "--ten", ten, "--theo-cha"))
-        self.doi_xe = {}                        # mã xe -> {"ten", "bien_so", "tao_luc"}
+        self.doi_xe = {}                        # mã xe -> {"ten", "bien_so", "loai", "tao_luc"}
         self.doi_cu = self._doc_doi_xe()        # đội xe của lần mở trước, chỉ dùng khi người dùng chọn
         self.xe_cuoi = {}                       # số liệu cuối cùng của từng xe, để nổ máy lại
         self.trang_thai = None
@@ -123,7 +123,9 @@ class BangDieuKhien:
     def _doc_doi_xe():
         try:
             doi = json.loads(TEP_DOI_XE.read_text("utf-8"))
-            return {ma: {"ten": str(x["ten"]), "bien_so": str(x["bien_so"]), "tao_luc": float(x["tao_luc"])}
+            # Đội xe lưu từ bản 1.1.0 chưa có loại xe, khi đó coi là xe con.
+            return {ma: {"ten": str(x["ten"]), "bien_so": str(x["bien_so"]), "tao_luc": float(x["tao_luc"]),
+                         "loai": x["loai"] if x.get("loai") in LOAI_XE else "con"}
                     for ma, x in doi.items() if ma in MA_XE}
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return {}
@@ -134,7 +136,8 @@ class BangDieuKhien:
         tam.replace(TEP_DOI_XE)
 
     def _tham_so_xe(self, ma):
-        ts = ["o_to", "--id", ma, "--ten", self.doi_xe[ma]["ten"], "--mat-goi", "0.02", "--theo-cha"]
+        ts = ["o_to", "--id", ma, "--ten", self.doi_xe[ma]["ten"], "--loai", self.doi_xe[ma]["loai"],
+              "--mat-goi", "0.02", "--theo-cha"]
         if ma in self.xe_cuoi:
             ts += ["--ban-dau", json.dumps(self.xe_cuoi[ma])]
         return ts
@@ -252,8 +255,10 @@ class BangDieuKhien:
             ma = yc.get("ma") or trong[0]
             if ma not in trong:
                 raise LoiThaoTac(f"Mã {ma} đang được dùng cho xe khác")
+            if yc.get("loai", "con") not in LOAI_XE:
+                raise ValueError("Loại xe không hợp lệ")
             ten, bien_so = self._thong_tin(yc, ma)
-            self._them(ma, {"ten": ten, "bien_so": bien_so, "tao_luc": time.time()})
+            self._them(ma, {"ten": ten, "bien_so": bien_so, "loai": yc.get("loai", "con"), "tao_luc": time.time()})
             self._luu_doi_xe()
         self.ghi_hoat_dong("Thêm vào đội xe", ma)
         return {"ma": ma}
@@ -334,6 +339,9 @@ class BangDieuKhien:
         if tinh_huong == "song_yeu":
             self.tt[ma].goi(lenh="song_yeu")
             self.ghi_hoat_dong("Giả lập: đi vào vùng sóng yếu", ma)
+        elif tinh_huong == "toi_han":
+            self.tt[ma].goi(lenh="toi_han")
+            self.ghi_hoat_dong("Giả lập: tới hạn bảo dưỡng", ma)
         else:
             self.tt[ma].goi(lenh="su_co", ten=tinh_huong)
             self.ghi_hoat_dong(f"Giả lập: {SU_CO[tinh_huong].lower()}", ma)
@@ -351,8 +359,8 @@ class BangDieuKhien:
         return {"phien_ban": chung.PHIEN_BAN, "goc": self.goc, "he_so": chung.HE_SO_THOI_GIAN,
                 "nhanh": chung.NHANH, "cong_web": chung.CONG_WEB, "ma_xe": MA_XE, "don_vi": DON_VI,
                 "viec": VIEC, "su_co": SU_CO,
-                "nguong": {"nhiet_do": chung.NGUONG_NHIET_DO, "nhien_lieu": chung.NGUONG_NHIEN_LIEU,
-                           "ap_suat": chung.NGUONG_AP_SUAT}}
+                "loai_xe": LOAI_XE, "nguong_nhien_lieu": chung.NGUONG_NHIEN_LIEU,
+                "sap_bao_duong": chung.SAP_BAO_DUONG}
 
 
 class XuLy(BaseHTTPRequestHandler):

@@ -21,7 +21,7 @@ Chương trình chỉ dùng thư viện chuẩn nên không cần `pip install`.
 
 ## Sử dụng
 
-Lúc mới mở, đội xe còn trống. Bấm **Thêm xe**, chọn một mã có sẵn rồi đặt tên. Mỗi chiếc xe, trung tâm, cứu hộ và xưởng là một tiến trình riêng chạy ẩn. Trong ứng dụng, 1 giây thật bằng 1 phút mô phỏng.
+Lúc mới mở, đội xe còn trống. Bấm **Thêm xe**, chọn một mã có sẵn, loại xe rồi đặt tên. Mỗi chiếc xe, trung tâm, cứu hộ và xưởng là một tiến trình riêng chạy ẩn. Trong ứng dụng, 1 giây thật bằng 1 phút mô phỏng.
 
 | Muốn làm gì | Bấm vào đâu |
 |---|---|
@@ -37,6 +37,10 @@ Lúc mới mở, đội xe còn trống. Bấm **Thêm xe**, chọn một mã c�
 
 Bấm **Dừng tất cả** hoặc đóng trang (sau khoảng 10 giây) thì mọi tiến trình dừng. Đội xe được lưu lại, lần sau mở lên có nút dùng lại.
 
+## Các loại xe
+
+Có sáu loại: xe con, SUV 7 chỗ, bán tải, xe tải, xe khách, siêu xe. Mỗi loại có hình vẽ, tốc độ, độ bốc, dung tích bình, mức tiêu thụ, loại nhiên liệu, áp suất lốp, ngưỡng cảnh báo, chu kỳ bảo dưỡng và thời gian sửa riêng. Các thông số này là giả định, khai báo ở `LOAI_XE` trong `chung.py`. Mặt đường và bánh xe trên thẻ chạy theo đúng tốc độ của xe.
+
 ## Gợi ý trình diễn
 
 | Bước | Cơ chế thấy được |
@@ -45,7 +49,7 @@ Bấm **Dừng tất cả** hoặc đóng trang (sau khoảng 10 giây) thì m�
 | Bấm **Xì lốp**: xe báo động, chạy chậm rồi dừng | Publish-Subscribe |
 | Bấm **Gọi cứu hộ**, xem từng bước tới khi xe chạy lại | TCP, tin bền vững, Publish-Subscribe |
 | Cho **Cứu hộ** nghỉ, gọi cứu hộ cho xe khác và nhắn cứu hộ hai loại tin, rồi cho trực lại | Tin bền vững so với tin tạm thời |
-| Bấm **Tính chuyến đi** | RPC |
+| Bấm **Tính chuyến đi** ở xe con rồi ở siêu xe, so mức tiêu thụ | RPC |
 | Bấm **Sóng yếu**, mở **Chi tiết kỹ thuật** xem số gói mất | UDP |
 | Ngừng **Trung tâm** vài giây rồi bật lại | Tự kết nối lại, tin bền vững còn nguyên |
 | **Công cụ > Tự kiểm tra hệ thống** | 17 bước kiểm tra trong khoảng 40 giây |
@@ -58,7 +62,7 @@ Bấm **Dừng tất cả** hoặc đóng trang (sau khoảng 10 giây) thì m�
 py trung_tam.py
 py dich_vu.py --ten cuu-ho
 py dich_vu.py --ten xuong
-py o_to.py --id XE01 --ten "Xe giao hàng"
+py o_to.py --id XE01 --ten "Xe trình diễn" --loai sieu
 py o_to.py --id XE02 --mat-goi 0.2
 ```
 

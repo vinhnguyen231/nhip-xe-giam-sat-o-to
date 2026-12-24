@@ -28,7 +28,7 @@ Hệ thống gồm ba loại tiến trình: trung tâm (`trung_tam.py`), ô tô 
 **RPC.** Server cung cấp ba hàm theo đề bài:
 
 - `toc_do_trung_binh` = quãng đường / thời gian xe lăn bánh. Lúc đỗ hoặc chờ sửa không tính.
-- `muc_tieu_thu` = số lít động cơ đã dùng / quãng đường × 100. Bình xăng giả định 50 lít.
+- `muc_tieu_thu` = số lít động cơ đã dùng / quãng đường × 100. Dung tích bình theo loại xe, ví dụ xe con 50 lít, xe khách 300 lít.
 - `thoi_gian_du_kien` = quãng đường cần đi / tốc độ trung bình.
 
 Hàm thứ tư, `tinh_trang_phieu`, để cứu hộ hoặc xưởng hỏi một phiếu đang dở ở bước nào.
@@ -37,7 +37,7 @@ Hàm thứ tư, `tinh_trang_phieu`, để cứu hộ hoặc xưởng hỏi một
 
 **Bền vững.** Broker ghi tin vào SQLite trước khi giao, và chỉ đánh dấu đã giao khi nhận được ACK. Tin có thể được gửi lại nếu mất ACK, nên bên nhận bỏ qua `id` đã xử lý trong lần chạy đó.
 
-**Publish-Subscribe.** Xe phát cảnh báo lên topic `canhbao/nhietdo`, `canhbao/nhienlieu` hoặc `canhbao/apsuat` mà không cần biết ai nhận. Ngưỡng giả định: trên 110 °C, dưới 10%, dưới 1,8 bar. Tiến độ sửa xe cũng được phát như vậy, trên topic `tiendo/<mã xe>`.
+**Publish-Subscribe.** Xe phát cảnh báo lên topic `canhbao/nhietdo`, `canhbao/nhienlieu` hoặc `canhbao/apsuat` mà không cần biết ai nhận. Ngưỡng giả định theo loại xe, ví dụ xe con: trên 110 °C, dưới 10% nhiên liệu, dưới 1,8 bar. Tiến độ sửa xe cũng được phát như vậy, trên topic `tiendo/<mã xe>`.
 
 **Quy trình dịch vụ.** Một lần gọi cứu hộ hoặc đưa xe vào xưởng dùng kết hợp các cơ chế trên:
 
@@ -48,7 +48,7 @@ Hàm thứ tư, `tinh_trang_phieu`, để cứu hộ hoặc xưởng hỏi một
 
 **Hướng dòng.** Xe giữ một kết nối và gửi 2 mẫu mỗi giây. Dashboard cập nhật 2 lần mỗi giây.
 
-Thời gian mô phỏng nhanh gấp 60 lần thời gian thật: 1 giây bằng 1 phút.
+Thời gian mô phỏng nhanh gấp 60 lần thời gian thật: 1 giây bằng 1 phút. Có sáu loại xe, thông số khai báo ở `LOAI_XE` trong `chung.py`.
 
 ## 3. Kết quả thử nghiệm
 

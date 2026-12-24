@@ -62,6 +62,10 @@ try:
         lambda s: xe(s, ma).get("online") and xe(s, ma)["ten"] == "Xe giao hàng", 45)
     lenh("sua_xe", ma=ma, ten="Xe đưa đón", bien_so="")
     cho("đổi tên xe", lambda s: xe(s, ma)["ten"] == "Xe đưa đón", 10)
+    sieu = lenh("them_xe", ten="Xe trình diễn", loai="sieu")["ma"]
+    cho("siêu xe chạy nhanh hơn 110 km/h", lambda s: xe(s, sieu).get("toc_do", 0) > 110, 60)
+    lenh("gia_lap", ma=sieu, tinh_huong="toi_han")
+    cho("siêu xe tới hạn bảo dưỡng", lambda s: xe(s, sieu)["con_bao_duong"] <= 60, 10)
     lenh("gia_lap", ma=ma, tinh_huong="xi_lop")
     cho("xe báo xì lốp", lambda s: "xi_lop" in xe(s, ma)["su_co"], 10)
     phieu = lenh("dich_vu", ma=ma, don_vi="cuu-ho", cac_viec=["thay_lop"], ghi_chu="gần cầu")["ma_phieu"]

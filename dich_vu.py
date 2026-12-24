@@ -14,22 +14,25 @@ import time
 from xmlrpc.client import Fault
 
 import chung
-from chung import DON_VI, GIU_LAI, HE_SO_THOI_GIAN, NHANH, VIEC, KhachBroker, ghi
+from chung import DON_VI, GIU_LAI, HE_SO_THOI_GIAN, LOAI_XE, NHANH, VIEC, KhachBroker, ghi
 from o_to import tao_rpc
 
 # Cứu hộ cần biết mọi cảnh báo. Xưởng chỉ theo dõi áp suất lốp để chuẩn bị lốp thay.
 CANH_BAO = {"cuu-ho": ["canhbao/#"], "xuong": ["canhbao/apsuat"]}
 
 
-def lap_cac_buoc(don_vi, viec, su_co):
-    """Các bước cần làm. Sự cố chưa có trong phiếu thì bổ sung, vì lúc kiểm tra xe sẽ phát hiện."""
+def lap_cac_buoc(don_vi, viec, su_co, loai):
+    """Các bước cần làm. Xe lớn và siêu xe thì sửa lâu hơn.
+
+    Sự cố chưa có trong phiếu thì bổ sung, vì lúc kiểm tra xe sẽ phát hiện.
+    """
     them = [m for m, v in VIEC.items() if v["su_co"] in su_co and m not in viec]
     di = random.randint(6, 10)
     dau, kiem, cuoi = (("Xe cứu hộ đang tới", ("Kiểm tra tại chỗ", 3), ("Chạy thử", 2)) if don_vi == "cuu-ho"
                        else ("Đưa xe về xưởng", ("Kiểm tra xe", 4), ("Nghiệm thu, giao xe", 3)))
     buoc = [{"ten": dau, "kieu": "di_chuyen", "phut": di, "km": round(di * 0.7, 1), "viec": None},
             {"ten": kiem[0], "kieu": "kiem_tra", "phut": kiem[1], "viec": None}]
-    buoc += [{"ten": VIEC[m]["ten"], "kieu": "lam", "phut": VIEC[m]["phut"], "viec": m,
+    buoc += [{"ten": VIEC[m]["ten"], "kieu": "lam", "phut": round(VIEC[m]["phut"] * LOAI_XE[loai]["cong"]), "viec": m,
               "phat_hien_them": m in them} for m in [*viec, *them]]
     return [*buoc, {"ten": cuoi[0], "kieu": "nghiem_thu", "phut": cuoi[1], "viec": None}]
 
@@ -108,7 +111,7 @@ class DonViDichVu:
 
     def _lam_phieu(self, phieu, tt, doi):
         ma, huy, dau = phieu["ma"], self.huy[phieu["ma"]], 0
-        cac_buoc = lap_cac_buoc(self.ten, phieu["viec"], phieu["su_co"])
+        cac_buoc = lap_cac_buoc(self.ten, phieu["viec"], phieu["su_co"], phieu["loai"])
         if tt["trang_thai"] == "dang_lam":
             cac_buoc, dau = tt["cac_buoc"], tt["buoc"]
             ghi(f"{doi} làm tiếp phiếu {ma} từ bước {dau + 1}/{len(cac_buoc)}")

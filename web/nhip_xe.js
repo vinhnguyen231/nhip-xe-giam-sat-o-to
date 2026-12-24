@@ -91,6 +91,10 @@ const gio = (luc) => {
   return `${String(Math.floor(p / 60)).padStart(2, "0")}:${String(p % 60).padStart(2, "0")}`;
 };
 
+const loaiXe = (ma) => DM.loai_xe[xeTheoMa(ma)?.loai || "con"];
+const tenSuCo = (ma, s) => (s === "het_xang" ? "Hết " + thuong(loaiXe(ma).nhien_lieu) : DM.su_co[s]);
+const sapBaoDuong = (ma, x) => x.con_bao_duong < DM.sap_bao_duong * loaiXe(ma).bao_duong;
+
 /* ================================================================ Gửi lệnh */
 async function lenh(viec, du = {}) {
   let r;
@@ -126,7 +130,6 @@ function datHieuUng(bat) {
   hieuUng = bat;
   nho.dat("hieu-ung", bat);
   document.body.classList.toggle("yen", !bat);
-  the.forEach((t) => t.datTocDo(t.tocDo));
 }
 // Vòng sóng lan từ chỗ bấm.
 document.addEventListener("pointerdown", (e) => {
@@ -597,7 +600,7 @@ function veBanDo() {
     if (!e) {
       const hinh = bt("", "con");
       hinh.setAttribute("style", "fill:currentColor;stroke:none;color:" + mauXe(x.ma));
-      hinh.firstChild.setAttribute("href", "#v-o-to");
+      hinh.firstChild.setAttribute("href", "#v-" + x.loai);
       e = tao("button", { class: "o", onclick: () => toiThe(x.ma) }, hinh, tao("b"), tao("span"), tao("u"));
       e.onpointerenter = () => the.get(x.ma)?.e.classList.add("sang");
       e.onpointerleave = () => the.get(x.ma)?.e.classList.remove("sang");
@@ -664,24 +667,64 @@ function toiThe(ma) {
 const doiBan = (t) => (tt?.phieu || []).filter((p) => p.don_vi === t && p.trang_thai === "dang_lam");
 
 /* ================================================================ Thẻ xe */
-const DONG_HO = (() => {
+// Đồng hồ chia vạch theo tốc độ lớn nhất của từng loại xe.
+function veDongHo(max) {
   const p = (r, g) =>
     [70 + r * Math.cos((g * Math.PI) / 180), 70 + r * Math.sin((g * Math.PI) / 180)].map((v) => v.toFixed(1)).join(" ");
   const cung = (a, b, mau) =>
     `<path d="M${p(62, a)}A62 62 0 0 1 ${p(62, b)}" fill="none" stroke="${mau}" stroke-width="5"/>`;
-  const vach = [0, 20, 40, 60, 80, 100, 120]
-    .map((v) => `<path d="M${p(51, 180 + v * 1.5)}L${p(57, 180 + v * 1.5)}" stroke="#a3b8ba" stroke-width="2"/>`)
-    .join("");
+  const goc = (v) => 180 + (v / max) * 180,
+    buoc = max > 200 ? 60 : max > 140 ? 40 : 20;
+  let vach = "";
+  for (let v = 0; v <= max; v += buoc) {
+    const [x, y] = p(42, goc(v)).split(" ");
+    vach += `<path d="M${p(51, goc(v))}L${p(57, goc(v))}" stroke="#a3b8ba" stroke-width="2"/>`;
+    if (v && v < max * 0.85)
+      vach += `<text x="${x}" y="${Number(y) + 4}" font-size="10.5" fill="#a3b8ba" class="so-vach">${v}</text>`;
+  }
   return (
-    cung(180, 315, "#2b4146") +
-    cung(317, 360, "#8a4a42") +
+    cung(180, 318, "#2b4146") +
+    cung(320, 360, "#8a4a42") +
     vach +
     `<g class="kim"><path d="M20 70 70 67v6z" fill="var(--mau-xe)"/></g><circle cx="70" cy="70" r="6" fill="#e8f1f0"/><text x="70" y="96" font-size="23" font-weight="600"><tspan class="toc">0</tspan><tspan font-size="13" fill="#a3b8ba"> km/h</tspan></text>`
   );
-})();
+}
+
+/* ---------- Mẫu xe: thân là một hình, bánh là phần tử riêng để quay được */
+const HINH_XE = {
+  con: { w: 92, h: 33, d: 15, banh: [22, 70], den: 17 },
+  suv: { w: 98, h: 41, d: 17, banh: [22.5, 75.5], den: 21 },
+  ban_tai: { w: 108, h: 40, d: 17, banh: [23, 85], den: 20 },
+  tai: { w: 126, h: 53, d: 17, banh: [16, 35, 105.5], den: 33 },
+  khach: { w: 140, h: 49, d: 17, banh: [27.5, 118.5], den: 32 },
+  sieu: { w: 106, h: 28, d: 16, banh: [23, 85], den: 15 },
+};
+function hinh(ten, lop) {
+  const s = bt("", lop);
+  s.setAttribute("class", lop);
+  s.firstChild.setAttribute("href", "#v-" + ten);
+  return s;
+}
+function dungXe(khung, loai) {
+  const h = HINH_XE[loai];
+  khung.style.setProperty("--w", h.w + "px");
+  khung.style.setProperty("--h", h.h + "px");
+  khung.style.setProperty("--den", h.den + "px");
+  khung.style.setProperty("--xep", -200 / h.w + "deg"); // xẹp lốp sau: xe dài thì nghiêng ít hơn
+  khung.replaceChildren(
+    tao(
+      "div",
+      { class: "than-xe" },
+      hinh(loai, "vo"),
+      ...["den truoc", "den sau", "khoi", "khoi", "khoi"].map((c) => tao("i", { class: c })),
+    ),
+    ...h.banh.map((x) =>
+      tao("i", { class: "banh", style: `left:${x - h.d / 2}px;width:${h.d}px;height:${h.d}px` }, hinh("banh", "")),
+    ),
+  );
+}
 const TRANG_THAI = {
   chay: ["ok", "Đang chạy"],
-  do_xang: ["viec", "Đang đổ xăng"],
   cho_cuu_ho: ["viec", "Chờ cứu hộ"],
   ve_xuong: ["viec", "Đang về xưởng"],
   duoc_keo: ["viec", "Được kéo về xưởng"],
@@ -703,7 +746,18 @@ class TheXe {
     this.xongLuc = 0;
     e.dataset.ma = ma;
     e.style.setProperty("--mau-xe", mauXe(ma));
-    $(".dong-ho", e).innerHTML = DONG_HO;
+    this.loai = xeTheoMa(ma).loai;
+    this.hinh = HINH_XE[this.loai];
+    const L = (this.L = DM.loai_xe[this.loai]);
+    $(".dong-ho", e).innerHTML = veDongHo(L.dong_ho);
+    dungXe($(".khung-xe", e), this.loai);
+    $(".o-to", e).style.setProperty("--w", this.hinh.w + "px");
+    $(".o-to", e).style.setProperty("--h", this.hinh.h + "px");
+    $(".o-to", e).style.setProperty("--den", this.hinh.den + "px");
+    $(".xe-chay use", e).setAttribute("href", "#v-" + this.loai);
+    datChu($(".loai-xe", e), L.ten);
+    datChu($(".do-xang span", e), L.nhien_lieu);
+    datChu($("[data-tinh-huong=het_xang] span", e), "Hết " + thuong(L.nhien_lieu));
     datChu($(".ma", e), ma);
     e.addEventListener("pointermove", (ev) => {
       const r = e.getBoundingClientRect();
@@ -751,18 +805,11 @@ class TheXe {
       l.scrollTop = l.scrollHeight;
     };
 
-    // Mặt đường, dãy nhà và bánh xe chạy bằng một nhịp, chỉ đổi tốc độ phát theo tốc độ xe.
-    const lap = (s, kh, duration) =>
-      $$(s, e).map((x) => {
-        const a = x.animate(kh, { duration, iterations: Infinity });
-        a.pause();
-        return a;
-      });
-    this.nhip = [
-      ...lap(".canh .vach", [{ transform: "none" }, { transform: "translateX(-44px)" }], 420),
-      ...lap(".nui", [{ transform: "none" }, { transform: "translateX(-240px)" }], 22000),
-      ...lap(".banh", [{ transform: "none" }, { transform: "rotate(360deg)" }], 420),
-    ];
+    this.lop = Object.fromEntries(["nui", "cay", "coc", "soi", "vach", "gio-tat"].map((k) => [k, $(".canh ." + k, e)]));
+    this.banhXe = $$(".khung-xe .banh svg", e);
+    this.banhKeo = $$(".xe-keo .banh svg", e);
+    this.than = $(".than-xe", e);
+    this.duong = this.vHien = this.nga = this.keoHien = 0;
     this.oTo = $(".o-to", e);
     this.keo = $(".xe-keo", e);
     this.xuong = $(".xuong", e);
@@ -770,24 +817,53 @@ class TheXe {
     this.vi = {};
     for (const k of ["oTo", "keo", "xuong", "tram"]) this.dat(k, -160, k === "oTo");
     this.rong = 300;
+    $(".xuong", e).style.width = this.hinh.w + 58 + "px";
+    $(".xuong", e).style.height = this.hinh.h + 36 + "px";
     new ResizeObserver(([m]) => {
       this.rong = m.contentRect.width;
+    }).observe($(".canh", e));
+    this.trongMan = true;
+    new IntersectionObserver(([m]) => {
+      this.trongMan = m.isIntersecting;
     }).observe($(".canh", e));
   }
   batTat(nut) {
     const chay = dangChay(this.ma);
     return voiNut(nut, () => lenh(chay ? "tat" : "bat", { ten: this.ma }));
   }
-  datTocDo(v) {
-    this.tocDo = v;
-    for (const a of this.nhip) {
-      if (v < 1 || !hieuUng) {
-        if (a.playState !== "paused") a.pause();
-      } else {
-        a.updatePlaybackRate(v / 60);
-        if (a.playState === "paused") a.play();
-      }
+  // Vẽ một khung hình. Mọi lớp dùng chung quãng đường đã đi, nên bánh xe lăn đúng bằng mặt đường trôi qua.
+  tien(dt) {
+    if (!this.trongMan) return;
+    const truoc = this.vHien;
+    this.vHien += (this.tocDo - truoc) * Math.min(1, dt * 2.2); // số liệu tới 2 lần mỗi giây, nội suy cho mượt
+    if (this.tocDo < 1 && this.vHien < 0.6) this.vHien = 0;
+    const v = this.vHien,
+      px = v * 3 * dt,
+      xKeo = this.vi.keo.x ?? 0,
+      dKeo = (xKeo - this.keoHien) * Math.min(1, dt * 5);
+    this.keoHien += dKeo;
+    if (this.vi.keo.hien && (px || Math.abs(dKeo) > 0.01)) {
+      this.gocKeo = ((this.gocKeo || 0) + ((px + dKeo) / 8) * 57.3) % 360;
+      for (const b of this.banhKeo) b.style.transform = `rotate(${this.gocKeo}deg)`;
     }
+    if (!v && !truoc) return;
+    this.duong += px;
+    const d = this.duong,
+      troi = (k, he_so, chuKy) => (this.lop[k].style.transform = `translateX(${-((d * he_so) % chuKy)}px)`);
+    troi("nui", 0.05, 240);
+    troi("cay", 0.4, 420);
+    troi("coc", 0.8, 130);
+    troi("soi", 1, 160);
+    troi("vach", 1, 96);
+    troi("gio-tat", 1.6, 260);
+    this.lop["gio-tat"].style.opacity = kep((v - 110) / 130, 0, 0.75);
+    const quay = `rotate(${((d / (this.hinh.d / 2)) * 57.3) % 360}deg)`;
+    for (const b of this.banhXe) b.style.transform = quay;
+    this.e.classList.toggle("nhanh", v > 115);
+    // Tăng tốc thì ngóc đầu, phanh thì chúi đầu, chạy thì rung nhẹ theo mặt đường.
+    this.nga += (kep((truoc - v) / Math.max(dt, 0.004) / 45, -1, 1) - this.nga) * Math.min(1, dt * 6);
+    const xoc = v ? Math.sin(d / 17) * 0.35 + Math.sin(d / 41) * 0.45 : 0;
+    this.than.style.transform = `translateY(${xoc.toFixed(2)}px) rotate(${((this.nga * 120) / this.hinh.w).toFixed(2)}deg)`;
   }
   // Đặt vị trí một vật trong cảnh. Vật vừa hiện ra thì xuất phát từ chỗ "tu" chứ không trượt từ vị trí cũ.
   dat(k, x, hien = true, tu) {
@@ -821,8 +897,10 @@ class TheXe {
       : !this.lienLac
         ? ["mat", x && !coTT ? "Mất liên lạc" : x?.udp_nhan ? "Mất liên lạc" : "Đang nổ máy"]
         : x.trang_thai === "chay" && x.su_co.length
-          ? ["lo", DM.su_co[x.su_co[0]]]
-          : TRANG_THAI[x.trang_thai];
+          ? ["lo", tenSuCo(ma, x.su_co[0])]
+          : x.trang_thai === "do_xang"
+            ? ["viec", "Đang đổ " + thuong(this.L.nhien_lieu)]
+            : TRANG_THAI[x.trang_thai];
     this.muc = muc;
     e.dataset.muc = muc;
     e.classList.toggle("tat", !chay);
@@ -858,9 +936,10 @@ class TheXe {
   veSoLieu(x, chay) {
     const { e } = this,
       v = chay ? x.toc_do : 0,
-      ng = DM.nguong;
+      L = this.L,
+      nl = DM.nguong_nhien_lieu;
     datChu($(".toc", e), so(v));
-    $(".kim", e).style.transform = `rotate(${Math.min(120, v) * 1.5}deg)`;
+    $(".kim", e).style.transform = `rotate(${(Math.min(L.dong_ho, v) / L.dong_ho) * 180}deg)`;
     const thanh = (s, chu, tiLe, muc) => {
       const d = $(s, e);
       d.className = s.slice(1) + (muc ? " " + muc : "");
@@ -871,33 +950,29 @@ class TheXe {
       ".do-nhiet",
       so(x.nhiet_do) + " °C",
       (x.nhiet_do - 30) / 100,
-      x.nhiet_do > ng.nhiet_do ? "do" : x.nhiet_do > ng.nhiet_do - 10 ? "cam" : "",
+      x.nhiet_do > L.nguong_nhiet ? "do" : x.nhiet_do > L.nguong_nhiet - 7 ? "cam" : "",
     );
     thanh(
       ".do-xang",
       so(x.nhien_lieu) + "%",
       x.nhien_lieu / 100,
-      x.nhien_lieu < ng.nhien_lieu ? "do" : x.nhien_lieu < 2 * ng.nhien_lieu ? "cam" : "",
+      x.nhien_lieu < nl ? "do" : x.nhien_lieu < 2 * nl ? "cam" : "",
     );
     thanh(
       ".do-lop",
       so(x.ap_suat, 1) + " bar",
-      x.ap_suat / 2.6,
-      x.ap_suat < ng.ap_suat ? "do" : x.ap_suat < ng.ap_suat + 0.2 ? "cam" : "",
+      x.ap_suat / L.lop / 1.13,
+      x.ap_suat < L.nguong_lop ? "do" : x.ap_suat < L.lop * 0.88 ? "cam" : "",
     );
     datChu($(".km", e), so(x.quang_duong, 1) + " km");
     const han = $(".han", e);
     datChu(han, x.con_bao_duong > 0 ? so(x.con_bao_duong) + " km" : "Đã quá hạn");
-    han.classList.toggle("gan", x.con_bao_duong < 300);
+    han.classList.toggle("gan", sapBaoDuong(this.ma, x));
     const s = !this.lienLac ? 0 : x.song > 0.9 ? 4 : x.song > 0.78 ? 3 : x.song > 0.6 ? 2 : 1,
       song = $(".song", e);
     song.dataset.vach = s;
     datChu($("span", song), ["Mất", "Rất yếu", "Yếu", "Khá", "Tốt"][s]);
     const baoDong = this.lienLac && (this.muc === "hong" || !!x.su_co.length) && !phieuMo(this.ma);
-    if (baoDong && !e.classList.contains("bao")) {
-      e.classList.add("nhay");
-      setTimeout(() => e.classList.remove("nhay"), 900);
-    }
     e.classList.toggle("bao", baoDong);
   }
 
@@ -1038,11 +1113,20 @@ class TheXe {
     $(".n-chuyen", e).hidden = !chay;
     $(".n-chuyen", e).disabled = !ll;
     $(".n-nhan", e).disabled = !dangChay("trung-tam");
-    $(".n-cuu-ho", e).classList.toggle("can-bam", ll && !mo && !!suCo.length);
-    $(".n-xuong", e).classList.toggle("can-bam", ll && !mo && !suCo.length && x.con_bao_duong < 300);
+    // Tới lúc phải bấm thì cả thẻ rung từng nhịp: cứu hộ rung mạnh và dày hơn, bảo dưỡng nhẹ và thưa hơn.
+    const goiCuuHo = ll && !mo && !!suCo.length,
+      goiXuong = ll && !mo && !suCo.length && sapBaoDuong(this.ma, x);
+    $(".n-cuu-ho", e).classList.toggle("can-bam", goiCuuHo);
+    $(".n-xuong", e).classList.toggle("can-bam", goiXuong);
+    e.classList.toggle("rung-cuu", goiCuuHo);
+    e.classList.toggle("rung-bd", goiXuong);
     $(".gia-lap", e).hidden = !chay;
     for (const g of $$("[data-tinh-huong]", e))
-      g.disabled = !ll || suCo.includes(g.dataset.tinhHuong) || (mo && g.dataset.tinhHuong !== "song_yeu");
+      g.disabled =
+        !ll ||
+        suCo.includes(g.dataset.tinhHuong) ||
+        (g.dataset.tinhHuong === "toi_han" && sapBaoDuong(this.ma, x)) ||
+        (mo && g.dataset.tinhHuong !== "song_yeu");
   }
 
   /* ---------- Cảnh đường */
@@ -1059,18 +1143,19 @@ class TheXe {
       trong = lam && p.don_vi === "xuong",
       ngoai = lam && p.don_vi === "cuu-ho",
       keoVe = trong && di && x?.trang_thai === "duoc_keo";
-    const cho = ngoai ? Math.max(W * 0.56, 122) : keoVe ? W * 0.16 : W * 0.3;
+    const w = this.hinh.w,
+      cho = ngoai ? kep(W * 0.56, 116, Math.max(116, W - w - 6)) : keoVe ? W * 0.12 : (W - w) * 0.42;
     this.dat("oTo", Math.round(cho));
     // Cứu hộ chạy từ mép trái tới đỗ sau xe. Khi kéo về xưởng thì đi trước và kéo xe theo.
     this.dat(
       "keo",
-      Math.round(ngoai ? (di ? -115 + (cho - 113 + 115) * t : cho - 113) : cho + 82),
+      Math.round(ngoai ? (di ? -115 + (cho - 113 + 115) * t : cho - 113) : cho + w - 10),
       ngoai || keoVe,
-      ngoai ? -115 : -115,
+      -115,
     );
     this.dat("xuong", Math.round(di ? W + 12 + (cho - 29 - W - 12) * t : cho - 29), trong, W + 12);
-    this.dat("tram", Math.round(cho + 90), chay && x?.trang_thai === "do_xang", W + 10);
-    this.datTocDo(chay && this.lienLac && x ? x.toc_do : 0);
+    this.dat("tram", Math.round(cho + w), chay && x?.trang_thai === "do_xang", W + 10);
+    this.tocDo = chay && this.lienLac && x ? x.toc_do : 0;
     const co = (lop, bat) => this.oTo.classList.toggle(lop, !!bat);
     co("den-khan", chay && (suCo.length || x?.trang_thai === "dung") && !trong);
     co("xep-lop", suCo.includes("xi_lop") && !(sua && b.viec === "thay_lop" && t > 0.5));
@@ -1080,7 +1165,11 @@ class TheXe {
     co("co-tho", lam && !di);
     co("toe-lua", sua && b.viec !== "tiep_xang" && b.viec !== "thay_dau");
     if (lam && !di) $(".dang-lam use", e).setAttribute("href", "#i-" + (BT_VIEC[b.viec] || "bao-duong"));
-    if (sua) this.oTo.style.setProperty("--tx", { thay_lop: "20px", lam_mat: "74px" }[b.viec] || "44px");
+    if (sua)
+      this.oTo.style.setProperty(
+        "--tx",
+        { thay_lop: this.hinh.banh[0] + "px", lam_mat: w - 16 + "px" }[b.viec] || w / 2 + "px",
+      );
   }
 }
 
@@ -1117,11 +1206,11 @@ function viecCanLam() {
       ds.push({
         khoa: xe.ma + x.su_co + t.muc,
         hinh: BT_SU_CO[x.su_co[0]],
-        td: `${xe.ten}: ${x.su_co.map((s) => thuong(DM.su_co[s])).join(", ")}`,
+        td: `${xe.ten}: ${x.su_co.map((s) => thuong(tenSuCo(xe.ma, s))).join(", ")}`,
         mo: t.muc === "hong" ? "Xe đã dừng bên đường." : "Xe đang chạy chậm, cần dừng sớm.",
         nut: { hinh: "cuu-ho", mau: "cam", chu: "Gọi cứu hộ", lam: (g) => moDichVu(xe.ma, "cuu-ho", g) },
       });
-    else if (x.con_bao_duong < 300)
+    else if (sapBaoDuong(xe.ma, x))
       ds.push({
         khoa: xe.ma + "bd",
         nhe: true,
@@ -1318,7 +1407,14 @@ function veHoatDong() {
 
 /* ================================================================ Các hộp thoại */
 /* ---------- Thêm xe, sửa xe */
-const TEN_GOI_Y = ["Xe giao hàng", "Xe đưa đón", "Xe công tác", "Xe tải nhẹ", "Xe trực đêm"];
+const TEN_GOI_Y = {
+  con: ["Xe công tác", "Xe trực đêm"],
+  suv: ["Xe gia đình", "Xe đưa đón"],
+  ban_tai: ["Xe công trường", "Xe kỹ thuật"],
+  tai: ["Xe giao hàng", "Xe chở kho"],
+  khach: ["Xe tuyến 1", "Xe đón nhân viên"],
+  sieu: ["Xe trình diễn", "Xe đường đua"],
+};
 function moXe(goc, ma) {
   const hop = $("#hop-xe"),
     f = $("form", hop),
@@ -1333,9 +1429,10 @@ function moXe(goc, ma) {
   $(".xac-nhan", hop).textContent = xe ? "Lưu" : "Thêm xe";
   f.ten.value = xe?.ten || "";
   f.bien_so.value = xe?.bien_so || "";
-  let chon = ma || trong[0];
+  let chon = ma || trong[0],
+    loai = xe?.loai || "con";
   const xem = () => {
-    $(".xem-truoc", hop).style.setProperty("--mau-xe", mauXe(chon));
+    $("form", hop).style.setProperty("--mau-xe", mauXe(chon));
     datChu($(".bien", hop), f.bien_so.value.trim().toUpperCase() || chon);
     f.ten.placeholder = `Xe ${Number(chon.slice(2))}`;
   };
@@ -1360,21 +1457,58 @@ function moXe(goc, ma) {
     ),
   );
   const daCo = new Set(S.doi_xe.map((x) => x.ten));
-  goiY(
-    $(".goi-y", hop),
-    TEN_GOI_Y.filter((t) => !daCo.has(t)),
-    (t) => {
-      f.ten.value = t;
-      f.ten.focus();
-    },
+  const doiLoai = () => {
+    const L = DM.loai_xe[loai],
+      mau = $(".o-to-mau", hop);
+    dungXe(mau, loai);
+    if (hieuUng)
+      mau.animate([{ transform: "translateX(-60px)", opacity: 0 }, {}], { duration: 380, easing: "ease-out" });
+    datChu(
+      $(".chon-loai p", hop),
+      `Chạy ${L.toc_do[0]} tới ${L.but_toc || L.toc_do[1]} km/h, bình ${L.binh} lít ${thuong(L.nhien_lieu)}, lốp ${so(L.lop, 1)} bar, bảo dưỡng mỗi ${so(L.bao_duong)} km`,
+    );
+    goiY(
+      $(".goi-y", hop),
+      TEN_GOI_Y[loai].filter((t) => !daCo.has(t)),
+      (t) => {
+        f.ten.value = t;
+        f.ten.focus();
+      },
+    );
+  };
+  $(".chon-loai", hop).hidden = !!xe;
+  $(".chon-loai div", hop).replaceChildren(
+    ...Object.entries(DM.loai_xe).map(([k, L]) =>
+      tao(
+        "label",
+        {},
+        tao("input", {
+          type: "radio",
+          name: "loai",
+          value: k,
+          checked: k === loai,
+          onchange: () => {
+            loai = k;
+            doiLoai();
+          },
+        }),
+        tao("span", {}, hinh(k, "mau-loai"), L.ten),
+      ),
+    ),
   );
+  doiLoai();
   f.bien_so.oninput = xem;
   xem();
   hop.khiGui = (nut) =>
     voiNut(
       nut,
       async () => {
-        const kq = await lenh(xe ? "sua_xe" : "them_xe", { ma: chon, ten: f.ten.value, bien_so: f.bien_so.value });
+        const kq = await lenh(xe ? "sua_xe" : "them_xe", {
+          ma: chon,
+          loai,
+          ten: f.ten.value,
+          bien_so: f.bien_so.value,
+        });
         await dongHop(hop);
         if (xe) bao("Đã lưu thông tin xe");
         else theMoi = kq.ma;
@@ -1419,12 +1553,13 @@ function moDichVu(ma, donVi, goc) {
         : `${DON_VI[donVi].kin}, phiếu sẽ chờ tới lượt`,
   );
   const viec = Object.entries(DM.viec).filter(([, v]) => v.don_vi.includes(donVi));
+  const phutLam = (v) => Math.round(DM.viec[v].phut * loaiXe(ma).cong);
   const uoc = () => {
     const c = new FormData(f).getAll("viec");
     datChu(
       $(".uoc-tinh", hop),
       c.length
-        ? `Dự kiến khoảng ${c.reduce((t, v) => t + DM.viec[v].phut, cuuHo ? 13 : 15)} phút, tính cả lúc di chuyển.`
+        ? `Dự kiến khoảng ${c.reduce((t, v) => t + phutLam(v), cuuHo ? 13 : 15)} phút, tính cả lúc di chuyển.`
         : cuuHo
           ? "Xe không báo sự cố nào. Chọn việc theo lời tài xế."
           : "Chọn ít nhất một việc.",
@@ -1450,7 +1585,7 @@ function moDichVu(ma, donVi, goc) {
             tao("input", { type: "checkbox", name: "viec", value: k, checked: san.has(k), onchange: uoc }),
             bt(BT_VIEC[k]),
             tao("span", {}, v.ten, dung.includes(k) ? tao("small", {}, "Xe đang báo lỗi này") : null),
-            tao("em", {}, v.phut + " phút"),
+            tao("em", {}, phutLam(k) + " phút"),
           ),
         ),
     );
@@ -1556,6 +1691,10 @@ function moChuyen(ma, goc) {
     kqo = $(".ket-qua", hop);
   datChu($("h2", hop), "Tính chuyến đi cho " + ten(ma));
   hop.style.setProperty("--mau-xe", mauXe(ma));
+  const nl = thuong(loaiXe(ma).nhien_lieu);
+  $(".hanh-trinh use", hop).setAttribute("href", "#v-" + xeTheoMa(ma).loai);
+  datChu($(".nl-can", hop), loaiXe(ma).nhien_lieu + " cần");
+  datChu($(".nl-con", hop), loaiXe(ma).nhien_lieu + " còn");
   kqo.hidden = true;
   goiY(
     $(".goi-y", hop),
@@ -1583,10 +1722,10 @@ function moChuyen(ma, goc) {
         datChu(
           kl,
           du < 0
-            ? `Thiếu ${so(-du, 1)} lít, cần đổ xăng dọc đường`
+            ? `Thiếu ${so(-du, 1)} lít, cần đổ ${nl} dọc đường`
             : du < 3
-              ? "Vừa đủ xăng, nên đổ thêm trước khi đi"
-              : `Đủ xăng, tới nơi còn khoảng ${so(du)} lít`,
+              ? `Vừa đủ ${nl}, nên đổ thêm trước khi đi`
+              : `Đủ ${nl}, tới nơi còn khoảng ${so(du)} lít`,
         );
         const b = $(".phut b", kqo),
           ket = phutChu(r.phut),
@@ -1884,12 +2023,22 @@ function capNhat(s) {
 }
 
 let nguonTin = null;
+// Một vòng lặp vẽ chung cho mọi thẻ. Tab bị ẩn thì trình duyệt tự ngừng gọi.
+let lucTruoc = 0;
+function veKhungHinh(luc) {
+  const dt = Math.min(0.1, (luc - lucTruoc) / 1000);
+  lucTruoc = luc;
+  if (hieuUng) the.forEach((t) => t.tien(dt));
+  requestAnimationFrame(veKhungHinh);
+}
+
 async function batDau() {
   datHieuUng(hieuUng);
   DM = await (await fetch("/api/danh-muc")).json();
   noi("Bắt đầu", "Mỗi tin giữa xe, trung tâm, cứu hộ và xưởng sẽ chạy trên sơ đồ này.");
   veGio();
   setInterval(veGio, 250);
+  requestAnimationFrame(veKhungHinh);
   nguonTin = new EventSource("/su-kien");
   nguonTin.onmessage = (e) => capNhat(JSON.parse(e.data));
   nguonTin.onopen = async () => {

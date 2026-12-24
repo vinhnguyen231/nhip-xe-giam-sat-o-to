@@ -17,7 +17,7 @@ from xmlrpc.client import Fault
 from xmlrpc.server import SimpleXMLRPCServer
 
 import chung
-from chung import DON_VI, VIEC, KetNoi, KhachBroker, ghi, nghe_lenh, topic_khop
+from chung import DON_VI, LOAI_XE, VIEC, KetNoi, KhachBroker, ghi, nghe_lenh, topic_khop
 
 DANG_MO = ("cho_nhan", "cho_luot", "dang_lam")  # các trạng thái của phiếu chưa xong
 
@@ -257,7 +257,8 @@ class SoPhieu:
         tin = None if chi_ghi else {
             "den": don_vi, "noi_dung": f"Phiếu {ma}: {ten_viec} cho {ten_xe}",
             "phieu": {"ma": ma, "ma_xe": ma_xe, "ten_xe": ten_xe, "viec": viec,
-                      "su_co": xe.get("su_co", []), "ghi_chu": yc.get("ghi_chu", "")}}
+                      "su_co": xe.get("su_co", []), "loai": xe.get("loai", "con"),
+                      "ghi_chu": yc.get("ghi_chu", "")}}
         return {"trang_thai": "DA_NHAN", "ma_phieu": ma}, tin
 
     def _huy(self, ma):
@@ -338,7 +339,7 @@ class ThuTuc:
         return round(km / gio, 2) if gio else 0.0
 
     def muc_tieu_thu(self, ma_xe):
-        """lít/100 km = số lít động cơ đã đốt / quãng đường × 100. Rò rỉ và đổ thêm xăng không tính."""
+        """lít/100 km = số lít động cơ đã đốt / quãng đường × 100. Rò rỉ và đổ thêm không tính."""
         mau = self._kho.lich_su(ma_xe)
         km = mau[-1][1] - mau[0][1]
         if km <= 0:
@@ -622,7 +623,7 @@ def main():
     web.trang_thai = lambda: {
         "xe": kho.anh_chup(), "thong_bao": list(thong_bao),
         "su_kien": SU_KIEN.anh_chup(), "online": broker.ds_online(), "tin_cho": broker.so_tin_cho(),
-        "phieu": so_phieu.gan_day()}
+        "phieu": so_phieu.gan_day(), "loai_xe": LOAI_XE}
 
     for may_chu in (yeu_cau, rpc, sv_broker, luong, web):
         threading.Thread(target=may_chu.serve_forever, daemon=True).start()

@@ -35,7 +35,7 @@
 const $ = id => document.getElementById(id), the = {}, lichSu = {};
 const so = (x, le = 0) => Number(x).toLocaleString("vi-VN", {minimumFractionDigits:le, maximumFractionDigits:le});
 const LOAI = {pubsub:"cảnh báo", tam_thoi:"tin tạm thời", ben_vung:"tin bền vững"}, TEN = {"trung-tam":"Trung tâm", "cuu-ho":"Cứu hộ", "xuong":"Xưởng bảo dưỡng"};
-const XE = {chay:"Đang chạy", do_xang:"Đang đổ xăng", cho_cuu_ho:"Chờ cứu hộ", ve_xuong:"Đang về xưởng", duoc_keo:"Được kéo về xưởng", dang_sua:"Đang sửa", dung:"Dừng bên đường"};
+const XE = {chay:"Đang chạy", do_xang:"Đang tiếp nhiên liệu", cho_cuu_ho:"Chờ cứu hộ", ve_xuong:"Đang về xưởng", duoc_keo:"Được kéo về xưởng", dang_sua:"Đang sửa", dung:"Dừng bên đường"};
 const PHIEU = {cho_nhan:"chờ nhận", cho_luot:"chờ tới lượt", xong:"đã xong", da_huy:"đã hủy"};
 
 // Dùng textContent thay innerHTML vì nội dung do các tiến trình khác gửi tới.
@@ -46,24 +46,24 @@ function taoThe() {
   const d = document.createElement("article"); d.className = "the";
   d.innerHTML = `<div class="dau"><h2></h2><span class="phu tt"></span></div>
     <div><span class="toc"></span> km/h</div><canvas></canvas><div class="phu">Tốc độ trong 60 giây gần nhất</div>
-    <dl><dt>Nhiệt độ máy</dt><dd class="nd"></dd><dt>Xăng</dt><dd class="nl"></dd><dt>Hơi lốp</dt><dd class="as"></dd><dt>Đã đi</dt><dd class="km"></dd></dl><div class="phu udp"></div>`;
+    <dl><dt>Nhiệt độ máy</dt><dd class="nd"></dd><dt>Nhiên liệu</dt><dd class="nl"></dd><dt>Hơi lốp</dt><dd class="as"></dd><dt>Đã đi</dt><dd class="km"></dd></dl><div class="phu udp"></div>`;
   $("xe").append(d); return d;
 }
-function ve(cv, ds) {
+function ve(cv, ds, max) {
   const r = devicePixelRatio || 1, w = cv.width = cv.clientWidth * r, h = cv.height = 84 * r, c = cv.getContext("2d");
-  c.strokeStyle = "#2b4146"; c.lineWidth = r; for (const v of [40, 80]) { c.beginPath(); c.moveTo(0, h - v / 120 * h); c.lineTo(w, h - v / 120 * h); c.stroke(); }
-  c.strokeStyle = "#43d3bd"; c.lineWidth = 2 * r; c.beginPath(); ds.forEach((v, i) => c.lineTo(i / 119 * w, h - 3 - v / 120 * (h - 6))); c.stroke();
+  c.strokeStyle = "#2b4146"; c.lineWidth = r; for (const v of [max / 3, max * 2 / 3]) { c.beginPath(); c.moveTo(0, h - v / max * h); c.lineTo(w, h - v / max * h); c.stroke(); }
+  c.strokeStyle = "#43d3bd"; c.lineWidth = 2 * r; c.beginPath(); ds.forEach((v, i) => c.lineTo(i / 119 * w, h - 3 - v / max * (h - 6))); c.stroke();
 }
 function capNhat(s) {
   const ten = t => s.xe.find(x => x.ma_xe === t)?.ten || TEN[t] || t;
   for (const ma in the) if (!s.xe.some(x => x.ma_xe === ma)) { the[ma].remove(); delete the[ma]; delete lichSu[ma]; }
   for (const x of s.xe) {
-    const d = the[x.ma_xe] ??= taoThe(), o = (k, t, xau) => { const e = d.querySelector(k); e.textContent = t; e.classList.toggle("xau", !!xau); };
+    const L = s.loai_xe[x.loai], d = the[x.ma_xe] ??= taoThe(), o = (k, t, xau) => { const e = d.querySelector(k); e.textContent = t; e.classList.toggle("xau", !!xau); };
     const ls = lichSu[x.ma_xe] ??= []; if (x.online) { ls.push(x.toc_do); if (ls.length > 120) ls.shift(); }
-    d.classList.toggle("tat", !x.online); o("h2", `${x.ten || x.ma_xe} (${x.ma_xe})`); o(".tt", x.online ? XE[x.trang_thai] || "Đang chạy" : "Mất kết nối", x.online && x.trang_thai === "dung");
-    o(".toc", so(x.toc_do)); o(".nd", so(x.nhiet_do, 1) + " °C", x.nhiet_do > 110); o(".nl", so(x.nhien_lieu) + "%", x.nhien_lieu < 10); o(".as", so(x.ap_suat, 2) + " bar", x.ap_suat < 1.8); o(".km", so(x.quang_duong, 1) + " km");
+    d.classList.toggle("tat", !x.online); o("h2", `${x.ten || x.ma_xe} (${x.ma_xe}, ${L.ten.toLowerCase()})`); o(".tt", x.online ? XE[x.trang_thai] || "Đang chạy" : "Mất kết nối", x.online && x.trang_thai === "dung");
+    o(".toc", so(x.toc_do)); o(".nd", so(x.nhiet_do, 1) + " °C", x.nhiet_do > L.nguong_nhiet); o(".nl", so(x.nhien_lieu) + "%", x.nhien_lieu < 10); o(".as", so(x.ap_suat, 2) + " bar", x.ap_suat < L.nguong_lop); o(".km", so(x.quang_duong, 1) + " km");
     o(".udp", `UDP nhận ${x.udp_nhan} gói, mất ${x.udp_mat}. Luồng TCP nhận ${x.luong_nhan} mẫu.`);
-    ve(d.querySelector("canvas"), ls);
+    ve(d.querySelector("canvas"), ls, L.dong_ho);
   }
   danhSach($("ph"), s.phieu.slice(0, 10).map(p => `${p.ma} ${p.ten_xe}: ${p.ten_viec}, ${p.trang_thai === "dang_lam" ? `bước ${p.buoc + 1}/${p.cac_buoc.length} ${p.cac_buoc[p.buoc].ten.toLowerCase()}` : PHIEU[p.trang_thai]}`), "Chưa có phiếu");
   danhSach($("tb"), s.thong_bao.slice(0, 10).map(t => `${t.luc} ${ten(t.tu)} (${LOAI[t.loai]}): ${t.noi_dung}`), "Chưa có tin");

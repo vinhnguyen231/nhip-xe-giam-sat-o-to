@@ -13,28 +13,27 @@ from typing import Any
 from xmlrpc.client import Fault, ServerProxy
 
 import chung
-from chung import DON_VI, HE_SO_THOI_GIAN, SU_CO, VIEC, KhachBroker, ghi, ket_noi_toi, so
+from chung import DON_VI, HE_SO_THOI_GIAN, LOAI_XE, SU_CO, VIEC, KhachBroker, ghi, ket_noi_toi, so
 
 CHU_KY = 0.5                # giây giữa hai bước mô phỏng
-DUNG_TICH_BINH = 50.0       # lít
-CHU_KY_BAO_DUONG = 5000.0   # km giữa hai lần bảo dưỡng
 
 
 class XeMoPhong:
     """Sinh dữ liệu có quan hệ với nhau: chạy nhanh thì nóng máy và tốn xăng hơn, xì lốp thì
-    phải dừng, thay lốp thì áp suất tăng dần trở lại."""
+    phải dừng, thay lốp thì áp suất tăng dần trở lại. Thông số lấy theo loại xe."""
 
     GIU_LAI = ("quang_duong", "nhien_lieu", "ap_suat", "nhiet_do", "con_bao_duong")
 
-    def __init__(self, ma_xe, ten="", ban_dau=None):
+    def __init__(self, ma_xe, ten="", ban_dau=None, loai="con"):
         self.ma_xe, self.ten = ma_xe, ten or ma_xe
+        self.loai, self.ts = loai, LOAI_XE[loai]
         self.phien = uuid.uuid4().hex[:8]
         self._khoa = threading.Lock()
         self.toc_do, self.nhiet_do = 0.0, 40.0
-        self.nhien_lieu, self.ap_suat = random.uniform(55, 100), 2.3
+        self.nhien_lieu, self.ap_suat = random.uniform(55, 100), self.ts["lop"]
         self.quang_duong, self.da_dung, self.giay = 0.0, 0.0, 0.0
-        self.con_bao_duong = random.uniform(300, 3000)
-        self.muc_tieu = random.uniform(40, 80)
+        self.con_bao_duong = random.uniform(0.07, 0.6) * self.ts["bao_duong"]
+        self.muc_tieu = self._chon_toc_do()
         self.su_co = set()
         self.hong = False           # hỏng tới mức không chạy được nữa
         self.do_xang = False        # tài xế đang ghé trạm xăng
@@ -44,6 +43,11 @@ class XeMoPhong:
             for k in self.GIU_LAI:
                 setattr(self, k, float(ban_dau[k]))
             self.su_co = set(ban_dau["su_co"])
+
+    def _chon_toc_do(self):
+        if "but_toc" in self.ts and random.random() < 0.2:
+            return self.ts["but_toc"]
+        return random.uniform(*self.ts["toc_do"])
 
     @property
     def trang_thai(self):
@@ -65,7 +69,8 @@ class XeMoPhong:
             dang_lam = self.dich_vu and self.dich_vu["viec"]
             self._doi_toc_do(tt)
             km = self.toc_do * giay / 3600
-            lit = km * (6 + 0.0008 * (self.toc_do - 60) ** 2) / 100 + 0.8 * giay / 3600 if no_may else 0
+            lit = (km * (self.ts["tieu_thu"] + self.ts["can_gio"] * (self.toc_do - 60) ** 2) / 100
+                   + self.ts["tieu_thu"] / 8 * giay / 3600) if no_may else 0
             self.quang_duong += km
             self.con_bao_duong -= km
             self.da_dung += lit
@@ -74,28 +79,30 @@ class XeMoPhong:
             self._doi_ap_suat(dang_lam)
             if not self.su_co:
                 self.hong = False
-            elif self.ap_suat < 1.5 or self.nhiet_do > 120 or self.nhien_lieu < 4:
+            elif (self.ap_suat < 0.65 * self.ts["lop"] or self.nhiet_do > self.ts["nguong_nhiet"] + 10
+                  or self.nhien_lieu < 4):
                 self.hong = True
             self.giay += giay
 
     def _doi_toc_do(self, tt):
         if tt == "chay":
             if random.random() < 0.06:
-                self.muc_tieu = random.uniform(25, 95)
+                self.muc_tieu = self._chon_toc_do()
             dich = min(self.muc_tieu, 30) if self.su_co else self.muc_tieu
         else:
             dich = 40 if tt in ("ve_xuong", "duoc_keo") else 0
-        self.toc_do += (dich - self.toc_do) * (0.15 if dich else 0.35)
+        self.toc_do += (dich - self.toc_do) * (self.ts["tang_toc"] if dich else 0.35)
         if dich:
             self.toc_do = max(0.0, self.toc_do + random.uniform(-1, 1))
         elif self.toc_do < 1:
             self.toc_do = 0.0
 
     def _doi_nhien_lieu(self, tt, lit, dang_lam):
-        self.nhien_lieu = max(0.0, self.nhien_lieu - lit / DUNG_TICH_BINH * 100)
+        self.nhien_lieu = max(0.0, self.nhien_lieu - lit / self.ts["binh"] * 100)
         if dang_lam == "tiep_xang":
-            if self.xang_dich is None:  # xưởng đổ đầy, cứu hộ chỉ mang theo 20 lít
-                self.xang_dich = 100 if self.dich_vu["don_vi"] == "xuong" else min(100, self.nhien_lieu + 40)
+            if self.xang_dich is None:  # xưởng đổ đầy, cứu hộ chỉ mang theo 20 lít, hoặc 15% bình với xe lớn
+                them = max(20 / self.ts["binh"] * 100, 15)
+                self.xang_dich = 100 if self.dich_vu["don_vi"] == "xuong" else min(100, self.nhien_lieu + them)
             self.nhien_lieu = min(self.xang_dich, self.nhien_lieu + 5)
         elif "het_xang" in self.su_co:
             if self.nhien_lieu > 3:
@@ -110,20 +117,25 @@ class XeMoPhong:
         if dang_lam == "lam_mat":
             dich, nhanh = 80, 0.2
         elif "qua_nhiet" in self.su_co:
-            dich, nhanh = (128, 0.1) if no_may else (114, 0.1)
+            dich, nhanh = self.ts["nguong_nhiet"] + (18 if no_may else 4), 0.1
         elif no_may:
-            dich, nhanh = 75 + self.toc_do * 0.2, 0.12
+            dich, nhanh = self.ts["nhiet"] + 18 * self.toc_do / self.ts["toc_do"][1], 0.12
         else:
             dich, nhanh = 60, 0.03
         self.nhiet_do += (dich - self.nhiet_do) * nhanh + random.uniform(-0.3, 0.3)
 
     def _doi_ap_suat(self, dang_lam):
         xi = "xi_lop" in self.su_co and dang_lam != "thay_lop"
-        self.ap_suat += ((0.8 if xi else 2.3) - self.ap_suat) * 0.2 + random.uniform(-0.005, 0.005)
+        chuan = self.ts["lop"]
+        self.ap_suat += ((0.35 * chuan if xi else chuan) - self.ap_suat) * 0.2 + chuan * random.uniform(-0.002, 0.002)
 
     def gay_su_co(self, ten):
         with self._khoa:
             self.su_co.add(ten)
+
+    def toi_han_bao_duong(self):
+        with self._khoa:
+            self.con_bao_duong = min(self.con_bao_duong, 0.02 * self.ts["bao_duong"])
 
     # ------------------------------------------------------------ Dịch vụ
     def cho_dich_vu(self, ma, don_vi):
@@ -150,7 +162,7 @@ class XeMoPhong:
         if viec == "tiep_xang":
             self.xang_dich = None
         elif viec == "bao_duong":
-            self.con_bao_duong = CHU_KY_BAO_DUONG
+            self.con_bao_duong = float(self.ts["bao_duong"])
 
     def bo_dich_vu(self):
         with self._khoa:
@@ -158,7 +170,7 @@ class XeMoPhong:
 
     def mau(self):
         with self._khoa:
-            return {"ma_xe": self.ma_xe, "ten": self.ten, "phien": self.phien,
+            return {"ma_xe": self.ma_xe, "ten": self.ten, "loai": self.loai, "phien": self.phien,
                     "toc_do": round(self.toc_do, 1), "nhiet_do": round(self.nhiet_do, 1),
                     "nhien_lieu": round(self.nhien_lieu, 2), "ap_suat": round(self.ap_suat, 2),
                     "quang_duong": round(self.quang_duong, 5), "da_dung": round(self.da_dung, 5),
@@ -168,12 +180,12 @@ class XeMoPhong:
 
 def cac_canh_bao(mau):
     """Trả về {topic: nội dung} cho những chỉ số đang vượt ngưỡng."""
-    kq = {}
-    if mau["nhiet_do"] > chung.NGUONG_NHIET_DO:
+    kq, ts = {}, LOAI_XE[mau["loai"]]
+    if mau["nhiet_do"] > ts["nguong_nhiet"]:
         kq["canhbao/nhietdo"] = f"máy quá nóng, {so(mau['nhiet_do'])} °C"
     if mau["nhien_lieu"] < chung.NGUONG_NHIEN_LIEU:
-        kq["canhbao/nhienlieu"] = f"sắp hết xăng, còn {so(mau['nhien_lieu'], 0)}%"
-    if mau["ap_suat"] < chung.NGUONG_AP_SUAT:
+        kq["canhbao/nhienlieu"] = f"sắp hết {ts['nhien_lieu'].lower()}, còn {so(mau['nhien_lieu'], 0)}%"
+    if mau["ap_suat"] < ts["nguong_lop"]:
         kq["canhbao/apsuat"] = f"lốp mất hơi, còn {so(mau['ap_suat'], 2)} bar"
     return kq
 
@@ -196,8 +208,8 @@ def tao_rpc() -> Any:
 
 
 class OTo:
-    def __init__(self, ma_xe, ten="", ti_le_mat=0.0, ban_dau=None):
-        self.xe = XeMoPhong(ma_xe, ten, ban_dau)
+    def __init__(self, ma_xe, ten="", ti_le_mat=0.0, ban_dau=None, loai="con"):
+        self.xe = XeMoPhong(ma_xe, ten, ban_dau, loai)
         self.ti_le_mat = ti_le_mat
         self.song_yeu_den = 0.0
         self.broker = KhachBroker(ma_xe, self._khi_nhan, [f"tiendo/{ma_xe}"], dang_ky_ben_vung=True)
@@ -291,14 +303,14 @@ class OTo:
         self.xe.bo_dich_vu()
 
     def tinh_chuyen(self, km):
-        """Gọi ba hàm trên trung tâm (RPC), rồi so lượng xăng cần với lượng còn trong bình."""
+        """Gọi ba hàm trên trung tâm (RPC), rồi so lượng nhiên liệu cần với lượng còn trong bình."""
         ma = self.xe.ma_xe
         with tao_rpc() as rpc:
             toc_do, tieu_thu = rpc.toc_do_trung_binh(ma), rpc.muc_tieu_thu(ma)
             phut = rpc.thoi_gian_du_kien(ma, km)
         return {"km": km, "toc_do": toc_do, "tieu_thu": tieu_thu, "phut": phut,
                 "can_lit": round(km * tieu_thu / 100, 1),
-                "con_lit": round(self.xe.mau()["nhien_lieu"] / 100 * DUNG_TICH_BINH, 1)}
+                "con_lit": round(self.xe.mau()["nhien_lieu"] / 100 * self.xe.ts["binh"], 1)}
 
     def lam_lenh(self, yc):
         """Lệnh từ bảng điều khiển."""
@@ -313,6 +325,8 @@ class OTo:
             self.xe.ten = yc["ten"]
         elif lenh == "song_yeu":
             self.song_yeu_den = time.time() + 20
+        elif lenh == "toi_han":
+            self.xe.toi_han_bao_duong()
         elif lenh == "su_co" and yc["ten"] in SU_CO:
             self.xe.gay_su_co(yc["ten"])
         else:
@@ -332,7 +346,7 @@ class OTo:
         print(f"  Tốc độ trung bình : {so(kq['toc_do'], 2)} km/h")
         print(f"  Mức tiêu thụ      : {so(kq['tieu_thu'], 2)} lít/100 km")
         print(f"  Thời gian dự kiến : {so(kq['phut'])} phút cho {kq['km']:g} km")
-        print(f"  Xăng cần / còn    : {so(kq['can_lit'])} / {so(kq['con_lit'])} lít")
+        print(f"  Cần / còn         : {so(kq['can_lit'])} / {so(kq['con_lit'])} lít")
 
     def _menu_nhan(self, ben_vung):
         den = input("  Gửi tới [cuu-ho]: ").strip() or "cuu-ho"
@@ -347,7 +361,7 @@ class OTo:
     def _menu_trang_thai(self):
         m = self.xe.mau()
         print(f"  {m['ten']} ({m['ma_xe']}): {so(m['toc_do'])} km/h | {so(m['nhiet_do'])} °C | "
-              f"xăng {so(m['nhien_lieu'], 0)}% | lốp {so(m['ap_suat'], 2)} bar | "
+              f"{self.xe.ts['nhien_lieu'].lower()} {so(m['nhien_lieu'], 0)}% | lốp {so(m['ap_suat'], 2)} bar | "
               f"{so(m['quang_duong'])} km | {m['trang_thai']}")
 
     def menu(self):
@@ -387,13 +401,14 @@ def main():
     ts = argparse.ArgumentParser(description="Ô tô mô phỏng")
     ts.add_argument("--id", default="XE01", help="mã xe")
     ts.add_argument("--ten", default="", help="tên xe")
+    ts.add_argument("--loai", default="con", choices=LOAI_XE, help="loại xe, quyết định thông số vận hành")
     ts.add_argument("--mat-goi", type=float, default=0.0, help="tỉ lệ mất gói UDP giả lập, 0 đến 1")
     ts.add_argument("--ban-dau", type=json.loads, help="tình trạng xe lúc tắt máy, dạng JSON")
     ts.add_argument("--tu-dong", action="store_true", help="chạy không có menu")
     ts.add_argument("--theo-cha", action="store_true", help="nhận lệnh qua stdin, thoát khi stdin đóng")
     ts.add_argument("--su-co", choices=SU_CO, help="gây sự cố sau 5 giây")
     ts = ts.parse_args()
-    o_to = OTo(ts.id, ts.ten, ts.mat_goi, ts.ban_dau)
+    o_to = OTo(ts.id, ts.ten, ts.mat_goi, ts.ban_dau, ts.loai)
     if ts.su_co:
         threading.Timer(5, o_to.xe.gay_su_co, [ts.su_co]).start()
     if ts.theo_cha:
